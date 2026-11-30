@@ -67,7 +67,7 @@ func (m *mod) Manifest() module.Manifest {
 					return module.WindowContext{Kind: "data", Ref: "manifold:" + ref}, nil
 				},
 			},
-		}, catalogViews()...), planViews()...),
+		}, catalogViews()...), append(planViews(), newAppViews()...)...),
 		Commands: []module.Command{{
 			ID: "manifold.open", Title: "Manifold: open apps", Section: "Manifold", Keywords: "apps drift surface versions",
 			Run: func(ctx context.Context, h module.Host, args map[string]any) (any, error) {
@@ -132,7 +132,7 @@ func (m *mod) Manifest() module.Manifest {
 					return AppDetail{App: app, Line: inv.Line, GeneratedAt: inv.GeneratedAt}, nil
 				},
 			},
-		}, m.catalogTools()...), m.planTools()...),
+		}, m.catalogTools()...), append(m.planTools(), m.newAppTools()...)...),
 	}
 }
 
@@ -186,10 +186,12 @@ func (m *mod) Start(_ context.Context, h module.Host) error {
 	}))
 	m.startCatalog(h)
 	m.startPlans(h)
+	m.startNewApp(h)
 	return nil
 }
 
 func (m *mod) Stop(context.Context) error {
+	m.stopNewApp()
 	m.stopPlans()
 	m.stopCatalog()
 	if m.svc != nil {
