@@ -402,3 +402,112 @@ func TestServiceKeepsNoFailedBuild(t *testing.T) {
 		t.Errorf("after a failure: %v %v builds %d", inv, err, builds.Load())
 	}
 }
+
+func waitIdle(t *testing.T, s *Service) State {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		if _, st := s.Peek(); !st.Refreshing {
+			return st
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("a build never finished")
+		}
+		time.Sleep(2 * time.Millisecond)
+	}
+}
+
+func TestServiceRevalidate(t *testing.T) {
+	now := time.Date(2026, 11, 30, 6, 0, 0, 0, time.UTC)
+	var mu sync.Mutex
+	clock := func() time.Time { mu.Lock(); defer mu.Unlock(); return now }
+	advance := func(d time.Duration) { mu.Lock(); now = now.Add(d); mu.Unlock() }
+	var builds atomic.Int32
+	gate := make(chan struct{}, 8)
+	var fail atomic.Bool
+	store := filepath.Join(t.TempDir(), "inv", "inventory.json")
+	s := NewService(Config{Now: clock, Token: func(context.Context) (string, error) { return "", nil }}).WithStore(store)
+	s.build = func(context.Context, Config) (*Inventory, error) {
+		builds.Add(1)
+		<-gate
+		if fail.Load() {
+			return nil, errors.New("boom")
+		}
+		return &Inventory{GeneratedAt: clock(), Orgs: []string{"acme"}}, nil
+	}
+	var built atomic.Int32
+	s.OnBuilt(func(*Inventory, error) { built.Add(1) })
+	var started atomic.Int32
+	s.OnStart(func() { started.Add(1) })
+
+	if inv, st := s.Peek(); inv != nil || !st.Stale || st.Refreshing {
+		t.Fatalf("empty cache: %v %+v", inv, st)
+	}
+	// One background build however many readers ask.
+	for range 5 {
+		if st := s.Revalidate(false); !st.Refreshing {
+			t.Fatalf("not refreshing: %+v", st)
+		}
+	}
+	gate <- struct{}{}
+	if st := waitIdle(t, s); st.Stale || st.Error != "" || builds.Load() != 1 || built.Load() != 1 {
+		t.Fatalf("after the first build: %+v, %d builds", st, builds.Load())
+	}
+	first, _ := s.Peek()
+
+	// Fresh: nothing starts. Stale: the old one is still served while the rebuild runs.
+	if st := s.Revalidate(false); st.Refreshing {
+		t.Error("a fresh cache started a build")
+	}
+	advance(6 * time.Minute)
+	s.Revalidate(false)
+	if inv, st := s.Peek(); inv != first || !st.Stale || !st.Refreshing {
+		t.Errorf("stale read: %+v", st)
+	}
+	gate <- struct{}{}
+	waitIdle(t, s)
+	second, _ := s.Peek()
+	if second == first || builds.Load() != 2 {
+		t.Errorf("not rebuilt: %d builds", builds.Load())
+	}
+
+	// A failed build keeps the last good inventory and says why; force rebuilds a fresh one.
+	fail.Store(true)
+	s.Revalidate(true)
+	gate <- struct{}{}
+	if st := waitIdle(t, s); st.Error != "boom" {
+		t.Errorf("failure: %+v", st)
+	}
+	if inv, _ := s.Peek(); inv != second {
+		t.Error("a failed build replaced the cache")
+	}
+	fail.Store(false)
+	s.Revalidate(true)
+	gate <- struct{}{}
+	if st := waitIdle(t, s); st.Error != "" {
+		t.Errorf("a good build kept the error: %+v", st)
+	}
+
+	if started.Load() != builds.Load() || built.Load() != builds.Load() {
+		t.Errorf("callbacks: %d starts, %d ends, %d builds", started.Load(), built.Load(), builds.Load())
+	}
+
+	// The store survives a restart, 0600, and comes back stale once it is old.
+	fi, err := os.Stat(store)
+	if err != nil || fi.Mode().Perm() != 0o600 {
+		t.Fatalf("store: %v %v", fi, err)
+	}
+	s2 := NewService(Config{Now: clock, Token: func(context.Context) (string, error) { return "", nil }}).WithStore(store)
+	if inv, st := s2.Peek(); inv == nil || inv.Orgs[0] != "acme" || st.Stale {
+		t.Errorf("reloaded: %v %+v", inv, st)
+	}
+	advance(time.Hour)
+	if _, st := s2.Peek(); !st.Stale {
+		t.Error("an old stored inventory is not stale")
+	}
+	// A corrupt store is an empty cache.
+	_ = os.WriteFile(store, []byte("{"), 0o600)
+	if inv, _ := NewService(Config{}).WithStore(store).Peek(); inv != nil {
+		t.Error("a corrupt store was loaded")
+	}
+}

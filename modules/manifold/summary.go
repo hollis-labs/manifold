@@ -14,6 +14,8 @@ type AppDetail struct {
 	App         inventory.App  `json:"app"`
 	Line        inventory.Line `json:"line"`
 	GeneratedAt time.Time      `json:"generated_at"`
+	// State is the cache's state, on the HTTP route.
+	State *inventory.State `json:"state,omitempty"`
 }
 
 // Summary is the inventory, short enough to hand a model.

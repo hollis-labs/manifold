@@ -9,8 +9,8 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"path/filepath"
 	"strings"
-	"time"
 
 	"github.com/hollis-labs/surface/module"
 
@@ -19,6 +19,16 @@ import (
 
 // Changed is published after an inventory is built, so open views reload.
 const Changed = "manifold.changed"
+
+// StoreFile is the last good inventory, in the module's data directory.
+const StoreFile = "inventory.json"
+
+// Snapshot is GET /apps: the cached inventory (null before the first build) and the cache's
+// state.
+type Snapshot struct {
+	Inventory *inventory.Inventory `json:"inventory"`
+	State     inventory.State      `json:"state"`
+}
 
 // newService makes the inventory service at Start; tests replace it.
 var newService = func() *inventory.Service { return inventory.NewService(inventory.Config{}) }
@@ -75,7 +85,7 @@ func (m *mod) Manifest() module.Manifest {
 				Name: "manifold_apps", Level: module.LevelRead,
 				Description: "List every Manifold app (a repository with a surface.yaml) across the hollis-labs, hollis-skunkworks and hollis-projects orgs: " +
 					"its Surface pins (Go module, npm packages, ui.lock.json ref), Substrate pin, drift from the current Surface release (current, behind, incoherent, unknown), " +
-					"CI on the default branch, open pull requests and what its running instances report. Answers from a 5-minute cache; refresh: true reads GitHub again. " +
+					"CI on the default branch, open pull requests and what its running instances report. Answers at once from the cache (generated_at says how old it is; one older than 5 minutes is rebuilt in the background); refresh: true reads GitHub again and waits. " +
 					"Use manifold_app for one app's modules, deploy targets and instance details.",
 				Input:    json.RawMessage(`{"type":"object","properties":{"refresh":{"type":"boolean","description":"Read GitHub, the Go proxy, npm and the instances again instead of the cache."}}}`),
 				Describe: func(json.RawMessage) string { return "List the Manifold apps and their drift" },
@@ -128,14 +138,27 @@ func (m *mod) Manifest() module.Manifest {
 
 func (m *mod) Start(_ context.Context, h module.Host) error {
 	m.h = h
-	m.svc = newService()
-	h.Handle("GET /apps", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		inv, err := m.get(r.Context(), r.URL.Query().Get("refresh") == "1")
+	m.svc = newService().WithStore(filepath.Join(h.DataDir(), StoreFile))
+	// Every open view hears when a build starts and when it lands, whoever started it.
+	m.svc.OnStart(func() { h.Events().Publish(Changed, map[string]any{"refreshing": true}) })
+	m.svc.OnBuilt(func(inv *inventory.Inventory, err error) {
+		data := map[string]any{"refreshing": false}
 		if err != nil {
-			writeErr(w, http.StatusBadGateway, err)
-			return
+			data["error"] = err.Error()
+		} else {
+			data["generated_at"], data["apps"] = inv.GeneratedAt, len(inv.Apps)
 		}
-		writeJSON(w, http.StatusOK, inv)
+		h.Events().Publish(Changed, data)
+	})
+	// Warm the cache now, so the first view opened finds it (or the stored one) at once.
+	m.svc.Revalidate(false)
+
+	// The views never wait for a build: they get what is cached and its state, a stale cache
+	// starts a rebuild in the background, and Changed tells them when it lands.
+	h.Handle("GET /apps", http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		st := m.svc.Revalidate(false)
+		inv, _ := m.svc.Peek()
+		writeJSON(w, http.StatusOK, Snapshot{Inventory: inv, State: st})
 	}))
 	h.Handle("GET /app", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ref := r.URL.Query().Get("ref")
@@ -143,9 +166,10 @@ func (m *mod) Start(_ context.Context, h module.Host) error {
 			writeErr(w, http.StatusBadRequest, errors.New("ref is required"))
 			return
 		}
-		inv, err := m.get(r.Context(), r.URL.Query().Get("refresh") == "1")
-		if err != nil {
-			writeErr(w, http.StatusBadGateway, err)
+		st := m.svc.Revalidate(false)
+		inv, _ := m.svc.Peek()
+		if inv == nil {
+			writeErr(w, http.StatusServiceUnavailable, errors.New("the inventory is still being read"))
 			return
 		}
 		app, ok := inv.Find(ref)
@@ -153,39 +177,41 @@ func (m *mod) Start(_ context.Context, h module.Host) error {
 			writeErr(w, http.StatusNotFound, fmt.Errorf("no Manifold app %q", ref))
 			return
 		}
-		writeJSON(w, http.StatusOK, AppDetail{App: app, Line: inv.Line, GeneratedAt: inv.GeneratedAt})
+		writeJSON(w, http.StatusOK, AppDetail{App: app, Line: inv.Line, GeneratedAt: inv.GeneratedAt, State: &st})
 	}))
 	// Refresh changes nothing but the cache: it is a POST so a view's button does not become
-	// a link anything can prefetch.
-	h.Handle("POST /refresh", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		inv, err := m.get(r.Context(), true)
-		if err != nil {
-			writeErr(w, http.StatusBadGateway, err)
-			return
-		}
-		writeJSON(w, http.StatusOK, Summarize(inv))
+	// a link anything can prefetch. It starts a build and answers at once.
+	h.Handle("POST /refresh", http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, http.StatusAccepted, m.svc.Revalidate(true))
 	}))
 	return nil
 }
 
-// get returns the inventory, publishing Changed when a new one was built.
+func (m *mod) Stop(context.Context) error {
+	if m.svc != nil {
+		m.svc.Close()
+	}
+	return nil
+}
+
+// get is the tools' read. refresh builds and waits. Otherwise any cached inventory answers at
+// once, even a stale one (a rebuild starts in the background and the answer says how old it
+// is); only an empty cache waits for a build.
 func (m *mod) get(ctx context.Context, refresh bool) (*inventory.Inventory, error) {
 	if m.svc == nil {
 		return nil, errors.New("manifold: not started")
 	}
-	before, _, _ := m.svc.Cached()
-	// The build is shared by every caller and cached: a caller that goes away (a page reload)
-	// must not cancel it for the others, so it runs on its own deadline.
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Minute)
+	if !refresh {
+		m.svc.Revalidate(false)
+		if inv, _ := m.svc.Peek(); inv != nil {
+			return inv, nil
+		}
+	}
+	// The build is shared by every caller and cached: a caller that goes away must not cancel
+	// it for the others, so it runs on its own deadline.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), inventory.BuildTimeout)
 	defer cancel()
-	inv, err := m.svc.Get(ctx, refresh)
-	if err != nil {
-		return nil, err
-	}
-	if inv != before && m.h != nil {
-		m.h.Events().Publish(Changed, map[string]any{"generated_at": inv.GeneratedAt, "apps": len(inv.Apps)})
-	}
-	return inv, nil
+	return m.svc.Get(ctx, refresh)
 }
 
 func appArg(in json.RawMessage) string {

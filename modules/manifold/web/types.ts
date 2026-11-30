@@ -125,3 +125,17 @@ export interface AppDetail {
   line: Line
   generated_at: string
 }
+
+/** The server's cache (Go: inventory.State). */
+export interface CacheState {
+  built_at?: string
+  stale: boolean
+  refreshing: boolean
+  error?: string
+}
+
+/** GET /apps: the cached inventory (null before the first build) and the cache's state. */
+export interface Snapshot {
+  inventory: Inventory | null
+  state: CacheState
+}
