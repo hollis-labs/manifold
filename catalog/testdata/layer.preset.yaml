@@ -1,0 +1,11 @@
+folio_version: "0.1"
+version: 1.0
+description: A layer, composed by id only
+layer_only: true
+composes:
+  - go-baseline
+inputs:
+  - name: license
+    enum: [MIT, Apache-2.0]
+    required: true
+  - description: an input with no name is skipped
