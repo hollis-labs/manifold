@@ -23,6 +23,8 @@ type fakeWeb struct {
 	mu     sync.Mutex
 	routes map[string]fakeResp
 	seen   []string
+	// auths is the Authorization header each request carried, in order.
+	auths []string
 	// lenient answers an unknown URL with an error instead of failing the test.
 	lenient bool
 }
@@ -43,6 +45,7 @@ func (f *fakeWeb) RoundTrip(r *http.Request) (*http.Response, error) {
 	u := r.URL.String()
 	f.mu.Lock()
 	f.seen = append(f.seen, u)
+	f.auths = append(f.auths, u+" "+r.Header.Get("Authorization"))
 	resp, ok := f.routes[u]
 	f.mu.Unlock()
 	if !ok {
@@ -171,6 +174,7 @@ func newFakeWeb(t *testing.T) *fakeWeb {
 }
 
 func testConfig(t *testing.T, f *fakeWeb) Config {
+	t.Setenv(TokenDirEnv, "") // the development path unless a test says otherwise
 	instances := filepath.Join(t.TempDir(), "instances.yaml")
 	if err := os.WriteFile(instances, fixture(t, "instances.yaml"), 0o600); err != nil {
 		t.Fatal(err)

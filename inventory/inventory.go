@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"os"
 	"path"
 	"sort"
 	"strings"
@@ -29,7 +30,12 @@ type Config struct {
 	// HTTP makes every call; tests give it a fake transport. Default: a client with a 30 s
 	// timeout.
 	HTTP *http.Client
-	// Token is the GitHub token, asked for once per build. Default: GitHubToken.
+	// TokenDir holds one GitHub token per org (the file named for the org). Default:
+	// $MANIFOLD_GITHUB_TOKEN_DIR. When set, Token is never used: an org without a token file
+	// fails closed. The files are read at the start of every build.
+	TokenDir string
+	// Token is the GitHub token for every org when there is no TokenDir, asked for once per
+	// build. Default: GitHubToken (GITHUB_TOKEN, then `gh auth token`).
 	Token func(context.Context) (string, error)
 	// GitHubAPI, GoProxy and NPMRegistry are the base URLs (defaults above).
 	GitHubAPI, GoProxy, NPMRegistry string
@@ -48,6 +54,9 @@ func (c Config) withDefaults() Config {
 	}
 	if c.HTTP == nil {
 		c.HTTP = &http.Client{Timeout: 30 * time.Second}
+	}
+	if c.TokenDir == "" {
+		c.TokenDir = os.Getenv(TokenDirEnv)
 	}
 	if c.Token == nil {
 		c.Token = GitHubToken
@@ -81,14 +90,17 @@ func Build(ctx context.Context, cfg Config) (*Inventory, error) {
 	cfg = cfg.withDefaults()
 	start := cfg.Now()
 	inv := &Inventory{GeneratedAt: start.UTC(), Orgs: cfg.Orgs, Repos: []RepoStatus{}, Apps: []App{}, Instances: []Instance{}}
-	token, err := cfg.Token(ctx)
-	if err != nil {
-		inv.Errors = append(inv.Errors, "github auth: "+err.Error()+" (continuing unauthenticated: public repositories only)")
-	}
-	c := &client{http: cfg.HTTP, githubAPI: cfg.GitHubAPI, goProxy: cfg.GoProxy, npmRegistry: cfg.NPMRegistry, token: token}
+	auth, warnings := resolveAuth(ctx, cfg)
+	inv.Errors = append(inv.Errors, warnings...)
+	c := &client{http: cfg.HTTP, githubAPI: cfg.GitHubAPI, goProxy: cfg.GoProxy, npmRegistry: cfg.NPMRegistry, auth: auth}
+	// Nothing below may carry a token out in its text.
+	defer inv.scrub(auth.secrets())
 
 	var repos []ghRepo
 	for _, org := range cfg.Orgs {
+		if _, err := auth.token(org); err != nil {
+			continue // fails closed; resolveAuth has already said why
+		}
 		list, err := c.listRepos(ctx, org)
 		if err != nil {
 			inv.Errors = append(inv.Errors, "list "+org+": "+err.Error())
@@ -98,7 +110,7 @@ func Build(ctx context.Context, cfg Config) (*Inventory, error) {
 	}
 	if len(repos) == 0 && len(inv.Errors) > 0 {
 		// Nothing could be listed: an inventory of errors is not one to keep.
-		return nil, errors.New(strings.Join(inv.Errors, "; "))
+		return nil, errors.New(scrub(strings.Join(inv.Errors, "; "), auth.secrets()))
 	}
 	sort.Slice(repos, func(i, j int) bool { return repos[i].FullName < repos[j].FullName })
 
@@ -185,6 +197,27 @@ func Build(ctx context.Context, cfg Config) (*Inventory, error) {
 	matchInstances(inv, instances)
 	inv.Took = cfg.Now().Sub(start).Milliseconds()
 	return inv, nil
+}
+
+// scrub takes every secret out of the inventory's text.
+func (inv *Inventory) scrub(secrets []string) {
+	if len(secrets) == 0 {
+		return
+	}
+	for i := range inv.Errors {
+		inv.Errors[i] = scrub(inv.Errors[i], secrets)
+	}
+	for i := range inv.Line.Errors {
+		inv.Line.Errors[i] = scrub(inv.Line.Errors[i], secrets)
+	}
+	for i := range inv.Repos {
+		inv.Repos[i].Error = scrub(inv.Repos[i].Error, secrets)
+	}
+	for i := range inv.Apps {
+		for j := range inv.Apps[i].Errors {
+			inv.Apps[i].Errors[j] = scrub(inv.Apps[i].Errors[j], secrets)
+		}
+	}
 }
 
 // matchInstances attaches each instance to its app (by app id, repository or key) and says
