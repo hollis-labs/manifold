@@ -256,3 +256,59 @@ export interface PlanEvent {
   id: string
   status: PlanStatus
 }
+
+/** One input of a preset that can start a new app (Go: newapp.Input). */
+export interface NewAppInput extends PresetInput {
+  /** A regular expression (Go syntax) a string value must match. */
+  pattern?: string
+}
+
+/** GET /newapp/presets: a preset that can start a Manifold app (Go: newapp.Preset). */
+export interface NewAppPreset {
+  id: string
+  source: "surface" | "folio" | (string & {})
+  version: string
+  description: string
+  inputs: NewAppInput[]
+  /** The app has a Go server and a surface.yaml (surface-desk); false for a plain web app. */
+  desk: boolean
+}
+
+/** POST /newapp/preview's body. */
+export interface NewAppRequest {
+  preset: string
+  source?: string
+  inputs: Record<string, unknown>
+}
+
+/** One file a preview would write (Go: newapp.File). */
+export interface NewAppFile {
+  path: string
+  size: number
+  mode?: string
+  /** The file is text, so content holds (the start of) it. */
+  text: boolean
+  content?: string
+  truncated?: boolean
+  /** The preset that wrote it (surface-ui, agent-dir, surface-desk), "folio" or "manifold". */
+  layer?: string
+}
+
+/** What a preset would produce, rendered in a temporary directory removed afterwards (Go: newapp.Preview). */
+export interface NewAppPreview {
+  preset: string
+  source: string
+  version: string
+  inputs: Record<string, unknown>
+  files: NewAppFile[]
+  tree_summary: { files: number; bytes: number }
+  warnings: string[]
+  errors: string[]
+  next_steps: string[]
+}
+
+/** A 400 from POST /newapp/preview: the input (or "preset", "source", "body") at fault. */
+export interface NewAppInputError {
+  field: string
+  error: string
+}

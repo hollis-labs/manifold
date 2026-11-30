@@ -1,9 +1,25 @@
 /**
  * Fixtures for working on the views without the server's routes: set
  * localStorage["manifold.fixtures"] = "1" and the store answers the inventory, catalog and plan
- * calls from here instead of the API. Development only; harmless when the switch is off.
+ * calls (and the New app window its presets and preview) from here instead of the API.
+ * Development only; harmless when the switch is off.
  */
-import type { App, Catalog, CatalogSnapshot, Change, Inventory, Line, Plan, Snapshot } from "./types"
+import { ApiError } from "@hollis-labs/surface-page/sdk"
+import type {
+  App,
+  Catalog,
+  CatalogSnapshot,
+  Change,
+  Inventory,
+  Line,
+  NewAppFile,
+  NewAppInput,
+  NewAppPreset,
+  NewAppPreview,
+  NewAppRequest,
+  Plan,
+  Snapshot,
+} from "./types"
 
 export function fixturesOn(): boolean {
   try {
@@ -452,4 +468,184 @@ export function fixtureApply(id: string): Plan {
   const p = fixturePlan(id)
   if (!p.apply.allowed) throw new Error(p.apply.reason || "not allowed")
   return p
+}
+
+const NAME_PATTERN = "^[a-z][a-z0-9-]*$"
+const TITLE_PATTERN = "^[^\\x00-\\x1f\\x7f]*$"
+const VERSION_PATTERN = "^[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z]+([.-][0-9A-Za-z]+)*)?$"
+
+function commonInputs(kind: string, what: string): NewAppInput[] {
+  return [
+    { name: "kind", type: "enum", required: false, default: kind, enum: [kind] },
+    {
+      name: "repo_name",
+      type: "string",
+      required: true,
+      description: `${what} (lowercase, hyphens allowed)`,
+      pattern: NAME_PATTERN,
+    },
+    {
+      name: "title",
+      type: "string",
+      required: false,
+      default: "",
+      description: "How a person reads the app's name (default from repo_name)",
+      pattern: TITLE_PATTERN,
+    },
+    {
+      name: "surface_version",
+      type: "string",
+      required: false,
+      default: "0.27.3",
+      description: "The Surface release. The registry is read at the tag v<this>",
+      pattern: VERSION_PATTERN,
+    },
+  ]
+}
+
+/** GET /newapp/presets: Surface's two presets that start an app. */
+export function fixtureNewAppPresets(): { presets: NewAppPreset[] } {
+  return {
+    presets: [
+      {
+        id: "surface-desk",
+        source: "surface",
+        version: "0.1.0",
+        description:
+          "A Surface desk app: a Go server on github.com/hollis-labs/surface and its page on @hollis-labs/surface-page (windows, the agent panel, cards), with a starter module",
+        desk: true,
+        inputs: [
+          ...commonInputs("desk", "Repository, binary and app name"),
+          {
+            name: "github_owner",
+            type: "string",
+            required: false,
+            default: "example-org",
+            description: "GitHub owner, for the Go module path github.com/<owner>/<repo_name>",
+            pattern: "^[A-Za-z0-9][A-Za-z0-9-]*$",
+          },
+          {
+            name: "port",
+            type: "string",
+            required: false,
+            default: "8300",
+            description: "The server's loopback port",
+            pattern: "^[0-9]{4,5}$",
+          },
+        ],
+      },
+      {
+        id: "surface-app",
+        source: "surface",
+        version: "0.1.0",
+        description:
+          "A web app on Surface's interface: the @surface registry at a pinned tag, the theme, the frame and a starter view, lint and ui verify",
+        desk: false,
+        inputs: commonInputs("plain", "Repository and package name"),
+      },
+    ],
+  }
+}
+
+/** The tree surface-desk renders, by path ("<name>" is repo_name), size and the preset that wrote it. */
+const DESK_TREE: [string, number, string][] = [
+  [".folio.yaml", 4240, "folio"],
+  [".github/workflows/ci.yml", 934, "surface-ui"],
+  [".gitignore", 76, "surface-ui"],
+  ["AGENTS.md", 3973, "surface-ui"],
+  ["Makefile", 1837, "surface-ui"],
+  ["README.md", 1115, "surface-ui"],
+  ["agents/README.md", 1298, "agent-dir"],
+  ["agents/assistant/agent.md", 573, "agent-dir"],
+  ["agents/assistant/host.yaml", 89, "agent-dir"],
+  ["biome.json", 1583, "surface-ui"],
+  ["cmd/<name>/surface.yaml", 278, "manifold"],
+  ["go.mod", 174, "surface-desk"],
+  ["index.html", 291, "surface-ui"],
+  ["internal/agentdir/agentdir.go", 1144, "agent-dir"],
+  ["internal/agentdir/agentdir_test.go", 2573, "agent-dir"],
+  ["main.go", 1972, "surface-desk"],
+  ["modules/start/start.go", 1621, "surface-desk"],
+  ["modules/start/start_test.go", 422, "surface-desk"],
+  ["package.json", 1308, "surface-ui"],
+  ["src/index.css", 764, "surface-ui"],
+  ["src/main.tsx", 426, "surface-desk"],
+  ["src/modules/start.tsx", 1257, "surface-desk"],
+  ["tsconfig.json", 478, "surface-ui"],
+  ["ui.lock.json", 170, "surface-ui"],
+  ["vite.config.ts", 1580, "surface-ui"],
+  ["webui/dist/.gitkeep", 0, "surface-desk"],
+  ["webui/embed.go", 497, "surface-desk"],
+]
+
+function deskContent(path: string, v: Record<string, unknown>): string | undefined {
+  const name = String(v.repo_name)
+  const title = String(v.title || name.charAt(0).toUpperCase() + name.slice(1))
+  switch (path) {
+    case `cmd/${name}/surface.yaml`:
+      return [
+        `# ${title}: a Surface desk app. Everything else in cmd/${name} is generated from this file:`,
+        `#   go tool surface generate -f cmd/${name}/surface.yaml`,
+        "# modules are this repository's modules/<id> (or Surface's), in start order.",
+        `app: ${name}`,
+        `title: ${title}`,
+        `addr: 127.0.0.1:${v.port}`,
+        "modules:",
+        "  - start",
+        "",
+      ].join("\n")
+    case "go.mod":
+      return `module github.com/${v.github_owner}/${name}\n\ngo 1.26\n\nrequire github.com/hollis-labs/surface v${v.surface_version}\n`
+    case "webui/dist/.gitkeep":
+      return ""
+    default:
+      return path.endsWith(".md") ? `# ${title}\n\n(The fixture keeps only a few files' contents.)\n` : undefined
+  }
+}
+
+function inputError(field: string, error: string): ApiError {
+  return new ApiError(error, 400, { field, error })
+}
+
+/** POST /newapp/preview: surface-desk's tree for the inputs, or a 400 naming the input at fault. */
+export function fixtureNewAppPreview(req: NewAppRequest): NewAppPreview {
+  const preset = fixtureNewAppPresets().presets.find((p) => p.id === req.preset)
+  if (!preset) throw inputError("preset", `no preset "${req.preset}" that starts a Manifold app`)
+  const v: Record<string, unknown> = {}
+  for (const i of preset.inputs) {
+    const given = req.inputs[i.name]
+    if (given === undefined || given === null) {
+      if (i.default !== undefined) v[i.name] = i.default
+      else if (i.required) throw inputError(i.name, `input "${i.name}" is required: ${i.description ?? ""}`)
+      continue
+    }
+    if (i.pattern && typeof given === "string" && !new RegExp(i.pattern).test(given))
+      throw inputError(i.name, `input "${i.name}" value "${given}" does not match ${i.pattern}`)
+    v[i.name] = given
+  }
+  const name = String(v.repo_name)
+  const files: NewAppFile[] = DESK_TREE.map(([p, size, layer]) => {
+    const path = p.replace("<name>", name)
+    const content = deskContent(path, v)
+    return { path, size, mode: "0644", text: true, layer, content: content ?? `(fixture: ${path} is not kept)\n` }
+  })
+  return {
+    preset: preset.id,
+    source: preset.source,
+    version: preset.version,
+    inputs: v,
+    files,
+    tree_summary: { files: files.length, bytes: files.reduce((n, f) => n + f.size, 0) },
+    warnings: [
+      `cmd/${name}/surface.yaml is Manifold's layer, not ${preset.id}'s: once \`go tool surface generate\` writes cmd/${name}, the preset's root main.go and webui/ are left over`,
+    ],
+    errors: [],
+    next_steps: [
+      `folio new ${preset.id} ${name} --non-interactive --yes --input repo_name=${name}`,
+      `cd ${name} && git init`,
+      "make setup   # npm install, the registry components, go mod tidy",
+      `go tool surface generate -f cmd/${name}/surface.yaml`,
+      "make check",
+    ],
+  }
 }
