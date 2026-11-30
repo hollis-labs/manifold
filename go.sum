@@ -57,6 +57,8 @@ github.com/grpc-ecosystem/grpc-gateway/v2 v2.30.0 h1:/Tnpcb2E0Pz/tN9s3bfEY2Q8ePC
 github.com/grpc-ecosystem/grpc-gateway/v2 v2.30.0/go.mod h1:zOBXOsUaBSjKgmH4OGzV1esUpR3oUSCPYVd2cUBjKYY=
 github.com/hashicorp/golang-lru/v2 v2.0.7 h1:a+bsQ5rvGLjzHuww6tVxozPZFVghXaHOwFs4luLUK2k=
 github.com/hashicorp/golang-lru/v2 v2.0.7/go.mod h1:QeFd9opnmA6QUJc5vARoKUSoFhyfM2/ZepoAG6RGpeM=
+github.com/hollis-labs/go-materialize v0.0.0-20260918203624-4190b433a343 h1:A5oItZgQNcXFwibRoOyEMfAZ59W/VLumT8Lh564Vlho=
+github.com/hollis-labs/go-materialize v0.0.0-20260918203624-4190b433a343/go.mod h1:kruujE9juXWTgF3NnDTVw48K5KdikmPCOcaJRF+7n60=
 github.com/hollis-labs/libs/agent/agentdir v0.6.0 h1:FXK8E9IVcQ85njmyfjNVERw6EzfoFo2VSVyLKE70GrE=
 github.com/hollis-labs/libs/agent/agentdir v0.6.0/go.mod h1:MCikgc+Fc49QRuVXXA/QbPNEKNCOV2a7JoEJAgcHbRs=
 github.com/hollis-labs/libs/agent/chat v0.2.0 h1:yHxLnG3f4lCwlPVj9Qposac99Mu46eOg7tO1qc1k0YM=
@@ -99,8 +101,12 @@ github.com/hollis-labs/nanite v0.19.0 h1:7iSoOOMEzzPbzdjcOE5xiipNkxlmhT70heYn9M8
 github.com/hollis-labs/nanite v0.19.0/go.mod h1:oJlED/WcIVF/Mms8lfSNvgQvEA7L1XgBCe7AUXIlYBs=
 github.com/hollis-labs/substrate v0.1.1-0.20261129211305-786189ce2e4c h1:ztm9CQc4/IgLODaP3HKk5HTG/7FkeOMBms+Wkz3ZuFU=
 github.com/hollis-labs/substrate v0.1.1-0.20261129211305-786189ce2e4c/go.mod h1:hdokO/7sysmF+Pv2ryqvgOmk8gHTdBduf5oye8Ze/pM=
+github.com/hollis-labs/substrate/folio v0.0.0-20261129211305-786189ce2e4c h1:SLKetZfHk5YB4V+dHBNemuaLed0tJurD0ZWxnw+lo+c=
+github.com/hollis-labs/substrate/folio v0.0.0-20261129211305-786189ce2e4c/go.mod h1:2tkKjB6zq8ucDhDc0XkfyejCJ+OlIUiFQw5gx88sCWQ=
 github.com/hollis-labs/surface v0.27.3 h1:A8kc43+ki5R4aC4z+2UR8NRdOsBttPEbr4rZPQHxGGw=
 github.com/hollis-labs/surface v0.27.3/go.mod h1:fkD0WU6WM+3pveY68ZpTtk/EvN6Ef+NHBUKRtpaORzA=
+github.com/hollis-labs/surface/scaffolding v0.0.0-20261130060444-53c45ae08051 h1:g0JDHd+2ewnjKFxI7wXYvGGsQ8bJGUqD0WQ8PYYi7KE=
+github.com/hollis-labs/surface/scaffolding v0.0.0-20261130060444-53c45ae08051/go.mod h1:9No2bk+U+KZV2DH6QxzElxzOkwLBcZr4s+ilcGMvnJo=
 github.com/inconshreveable/mousetrap v1.1.0 h1:wN+x4NVGpMsO7ErUn/mUI3vEoE6Jt13X2s0bqwp9tc8=
 github.com/inconshreveable/mousetrap v1.1.0/go.mod h1:vpF70FUmC8bwa3OWnCshd2FqLfsEA9PFc4w1p2J65bw=
 github.com/invopop/jsonschema v0.14.0 h1:MHQqLhvpNUZfw+hM3AZDYK7jxO8FZoQeQM77g8iyZjg=

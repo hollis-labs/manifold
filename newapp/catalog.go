@@ -1,0 +1,117 @@
+package newapp
+
+import (
+	"fmt"
+	"io/fs"
+	"path"
+	"sort"
+
+	"github.com/hollis-labs/substrate/folio"
+	"github.com/hollis-labs/substrate/folio/service"
+	"github.com/hollis-labs/surface/scaffolding"
+)
+
+// catalog is Folio's bundled presets with Surface's pack mounted beside them, as
+// `folio --preset-pack <surface>/scaffolding` sees them. Both are compiled in.
+func catalog() (fs.FS, error) {
+	cat, err := folio.WithPresetPacks(folio.BundledPresets, scaffolding.Presets)
+	if err != nil {
+		return nil, fmt.Errorf("mount Surface's preset pack on Folio's presets: %w", err)
+	}
+	return cat, nil
+}
+
+// listPresets is what can start a Manifold app: every preset of Surface's pack that is not a
+// layer (surface-desk, surface-app), and every Folio preset that is not a layer and composes
+// one of the pack's presets (none at the pinned versions: Folio's presets compose only
+// Folio's layers, so a Substrate app or a Go library is not a Surface app).
+func listPresets(cat fs.FS) ([]Preset, error) {
+	surface := map[string]bool{}
+	entries, err := fs.ReadDir(scaffolding.Presets, "presets")
+	if err != nil {
+		return nil, fmt.Errorf("read Surface's preset pack: %w", err)
+	}
+	for _, e := range entries {
+		if e.IsDir() {
+			surface[e.Name()] = true
+		}
+	}
+	// LoadPreset finds every id of the catalog in the catalog: the user directory is never read.
+	svc := service.New(service.Options{BundledFS: cat, FolioVersion: folio.Version, UserDir: "/nonexistent/manifold-newapp"})
+	all, err := fs.ReadDir(cat, "presets")
+	if err != nil {
+		return nil, err
+	}
+	type loaded struct {
+		layerOnly bool
+		composes  []string
+		p         Preset
+	}
+	byID := map[string]loaded{}
+	for _, e := range all {
+		if !e.IsDir() {
+			continue
+		}
+		lp, err := svc.LoadPreset(e.Name())
+		if err != nil {
+			return nil, fmt.Errorf("preset %s: %w", e.Name(), err)
+		}
+		src := SourceFolio
+		if surface[e.Name()] {
+			src = SourceSurface
+		}
+		p := Preset{ID: lp.Preset.ID, Source: src, Version: lp.Preset.Version, Description: lp.Preset.Description, Inputs: []Input{}}
+		for _, in := range lp.Preset.Inputs {
+			i := Input{Name: in.Name, Type: in.Type, Required: in.Required, Default: in.Default, Description: in.Description, Enum: in.Values, Pattern: in.Pattern}
+			if src == SourceSurface && in.Name == "surface_version" {
+				// The pack's own default is a placeholder: a new app is on the release whose
+				// pack renders it.
+				i.Default = SurfaceVersion
+			}
+			if in.Name == "kind" && in.Default == "desk" {
+				p.Desk = true
+			}
+			p.Inputs = append(p.Inputs, i)
+		}
+		l := loaded{layerOnly: lp.Preset.LayerOnly, p: p}
+		for _, c := range lp.Preset.Composes {
+			id := c.ID
+			if c.Path != "" {
+				id = path.Base(c.Path)
+			}
+			l.composes = append(l.composes, id)
+		}
+		byID[e.Name()] = l
+	}
+	// composesSurface: the preset is in Surface's pack or composes one that is.
+	var composesSurface func(id string, seen map[string]bool) bool
+	composesSurface = func(id string, seen map[string]bool) bool {
+		if surface[id] {
+			return true
+		}
+		if seen[id] {
+			return false
+		}
+		seen[id] = true
+		for _, c := range byID[id].composes {
+			if composesSurface(c, seen) {
+				return true
+			}
+		}
+		return false
+	}
+	var out []Preset
+	for id, l := range byID {
+		if l.layerOnly || !composesSurface(id, map[string]bool{}) {
+			continue
+		}
+		out = append(out, l.p)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Desk != out[j].Desk {
+			return out[i].Desk
+		}
+		return out[i].ID < out[j].ID
+	})
+	return out, nil
+}
