@@ -7,14 +7,17 @@ repo: hollis-labs/manifold
 artifact: {name: "manifold-{sha12}", tarball: "manifold_{version}_{os}_{arch}.tar.gz", sums: SHA256SUMS}
 targets:
   # Cerberus-managed: resource `manifold` runs ~/.local/bin/manifold with its env file.
-  # No preflight: the module keeps nothing (its inventory is in memory). The Surface core's
-  # surface.db in the data dir holds only desk layout and settings.
+  # The module keeps nothing (its inventory is in memory). The Surface core's surface.db in the
+  # data dir (~/.local/share/manifold unless MANIFOLD_DATA_DIR is set) holds desk layout and
+  # settings; it is backed up before every deploy (a missing file is skipped by fleet-install).
   - id: linux-manifold
     when: {os: linux, arch: amd64}
     binary: manifold
     install_root: ~/.local/share/fleet/releases/manifold
     symlinks:
       - path: ~/.local/bin/manifold
+    preflight:
+      - {kind: sqlite_backup, db: ~/.local/share/manifold/surface.db, dest: "{backup_dir}/manifold-{version}/surface.db"}
     restart:
       - {via: cerberus, resource: manifold, verb: reload, run: true}
     health: {url: "http://127.0.0.1:8196/healthz", expect_status: [200], timeout: 60s}
