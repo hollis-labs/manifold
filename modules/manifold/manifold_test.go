@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -45,20 +47,38 @@ func testInventory() *inventory.Inventory {
 	}
 }
 
-func start(t *testing.T) (*moduletest.Host, *atomic.Int32) {
+func start(t *testing.T) (*moduletest.Host, *atomic.Int32, *mod) {
 	t.Helper()
 	var builds atomic.Int32
 	old := newService
 	newService = func() *inventory.Service {
 		return inventory.NewServiceFunc(func(context.Context) (*inventory.Inventory, error) {
-			builds.Add(1)
+			n := builds.Add(1)
 			inv := testInventory()
-			inv.GeneratedAt = inv.GeneratedAt.Add(time.Duration(builds.Load()) * time.Second)
+			inv.GeneratedAt = inv.GeneratedAt.Add(time.Duration(n) * time.Second)
 			return inv, nil
 		})
 	}
 	t.Cleanup(func() { newService = old })
-	return moduletest.Start(t, &mod{}), &builds
+	m := &mod{}
+	h := moduletest.Start(t, m)
+	idle(t, m) // the warm-up build Start begins
+	return h, &builds, m
+}
+
+// idle waits until no build runs.
+func idle(t *testing.T, m *mod) {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		if _, st := m.svc.Peek(); !st.Refreshing {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("a build never finished")
+		}
+		time.Sleep(2 * time.Millisecond)
+	}
 }
 
 func TestManifest(t *testing.T) {
@@ -91,7 +111,7 @@ func TestManifest(t *testing.T) {
 }
 
 func TestTools(t *testing.T) {
-	h, builds := start(t)
+	h, builds, _ := start(t)
 	out, err := h.Tool("manifold_apps", "")
 	if err != nil {
 		t.Fatal(err)
@@ -113,7 +133,8 @@ func TestTools(t *testing.T) {
 	if _, err := h.Tool("manifold_apps", `{"refresh":true}`); err != nil || builds.Load() != 2 {
 		t.Errorf("refresh: %d builds, %v", builds.Load(), err)
 	}
-	if got := h.Bus.Topics(); len(got) != 2 || got[0] != Changed {
+	// A start and an end for the warm-up build and for the refresh.
+	if got := h.Bus.Topics(); len(got) != 4 || got[0] != Changed || got[3] != Changed {
 		t.Errorf("events: %v", got)
 	}
 
@@ -135,13 +156,14 @@ func TestTools(t *testing.T) {
 }
 
 func TestRoutes(t *testing.T) {
-	h, builds := start(t)
+	h, builds, m := start(t)
 	code, body := h.Do(http.MethodGet, "/apps", "")
-	var inv inventory.Inventory
-	if code != 200 || json.Unmarshal([]byte(body), &inv) != nil || len(inv.Apps) != 2 {
+	var snap Snapshot
+	if code != 200 || json.Unmarshal([]byte(body), &snap) != nil || snap.Inventory == nil || len(snap.Inventory.Apps) != 2 ||
+		snap.State.Stale || snap.State.Refreshing || snap.State.BuiltAt.IsZero() {
 		t.Fatalf("GET /apps: %d %s", code, body)
 	}
-	if code, body := h.Do(http.MethodGet, "/app?ref=acme/desk", ""); code != 200 || !strings.Contains(body, `"id":"desk"`) {
+	if code, body := h.Do(http.MethodGet, "/app?ref=acme/desk", ""); code != 200 || !strings.Contains(body, `"id":"desk"`) || !strings.Contains(body, `"state":`) {
 		t.Errorf("GET /app: %d %s", code, body)
 	}
 	if code, _ := h.Do(http.MethodGet, "/app?ref=nothing", ""); code != 404 {
@@ -150,19 +172,81 @@ func TestRoutes(t *testing.T) {
 	if code, _ := h.Do(http.MethodGet, "/app", ""); code != 400 {
 		t.Errorf("GET /app without ref: %d", code)
 	}
-	if code, body := h.Do(http.MethodPost, "/refresh", ""); code != 200 || builds.Load() != 2 || !strings.Contains(body, `"drift_counts"`) {
-		t.Errorf("POST /refresh: %d %d %s", code, builds.Load(), body)
+	if builds.Load() != 1 {
+		t.Errorf("a fresh cache was rebuilt: %d builds", builds.Load())
 	}
-	if code, _ := h.Do(http.MethodGet, "/apps?refresh=1", ""); code != 200 || builds.Load() != 3 {
-		t.Errorf("GET /apps?refresh=1: %d builds %d", code, builds.Load())
+	if code, body := h.Do(http.MethodPost, "/refresh", ""); code != http.StatusAccepted || !strings.Contains(body, `"refreshing":true`) {
+		t.Errorf("POST /refresh: %d %s", code, body)
+	}
+	idle(t, m)
+	if builds.Load() != 2 {
+		t.Errorf("POST /refresh: %d builds", builds.Load())
+	}
+	if got := h.Bus.Topics(); len(got) != 4 || got[3] != Changed {
+		t.Errorf("events: %v", got)
 	}
 	if code, _ := h.Do(http.MethodPost, "/apps", ""); code != http.StatusMethodNotAllowed {
 		t.Errorf("POST /apps: %d", code)
 	}
 }
 
+// A view never waits for a build: a stored inventory answers while the first build hangs,
+// and a stale one starts a rebuild in the background.
+func TestRoutesNeverWait(t *testing.T) {
+	release := make(chan struct{})
+	var builds atomic.Int32
+	old := newService
+	newService = func() *inventory.Service {
+		return inventory.NewServiceFunc(func(ctx context.Context) (*inventory.Inventory, error) {
+			builds.Add(1)
+			select {
+			case <-release:
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			}
+			return testInventory(), nil
+		})
+	}
+	t.Cleanup(func() { newService = old })
+
+	stored := testInventory()
+	stored.GeneratedAt = time.Now().Add(-time.Hour)
+	b, _ := json.Marshal(stored)
+	m := &mod{}
+	h := moduletest.New(t, m)
+	if err := os.WriteFile(filepath.Join(h.DataDir(), StoreFile), b, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.Start(context.Background(), h); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = m.Stop(context.Background()) })
+	defer close(release)
+
+	done := make(chan struct{})
+	var code int
+	var body string
+	go func() { code, body = h.Do(http.MethodGet, "/apps", ""); close(done) }()
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("GET /apps waited for the build")
+	}
+	var snap Snapshot
+	if code != 200 || json.Unmarshal([]byte(body), &snap) != nil || snap.Inventory == nil ||
+		!snap.Inventory.GeneratedAt.Equal(stored.GeneratedAt) || !snap.State.Stale || !snap.State.Refreshing {
+		t.Fatalf("GET /apps: %d %s", code, body)
+	}
+	if out, err := h.Tool("manifold_apps", ""); err != nil || out.(Summary).GeneratedAt.Equal(time.Time{}) {
+		t.Errorf("the tool waited or failed on a stale cache: %v", err)
+	}
+	if builds.Load() != 1 {
+		t.Errorf("%d builds started, want the one warm-up", builds.Load())
+	}
+}
+
 func TestOpenCommand(t *testing.T) {
-	h, _ := start(t)
+	h, _, _ := start(t)
 	out, err := h.RunCommand(context.Background(), "manifold.open", nil)
 	if err != nil {
 		t.Fatal(err)

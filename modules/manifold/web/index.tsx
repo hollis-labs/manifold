@@ -2,15 +2,8 @@
  * The manifold module's views: Apps (every Manifold app, its pins against the current Surface
  * line, CI, pull requests and instances) and App (one app in full). Read-only.
  */
-import {
-  Icon,
-  type ModuleAPI,
-  type ModuleWeb,
-  useEvent,
-  type ViewProps,
-  WindowBreadcrumbs,
-} from "@hollis-labs/surface-page/sdk"
-import { type MouseEvent, useCallback, useEffect, useMemo, useState } from "react"
+import { Icon, type ModuleWeb, type ViewProps, WindowBreadcrumbs } from "@hollis-labs/surface-page/sdk"
+import { type MouseEvent, useEffect, useMemo } from "react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
@@ -25,36 +18,8 @@ import { Text } from "@/components/ui/text"
 import { ViewHeader } from "@/components/ui/view-header"
 import { AppDetailBody, AppTitle, DriftBadge } from "./detail"
 import { ago, ciText, ciTone, instanceText, instanceTone, npmText, shortVersion } from "./format"
-import type { App, AppDetail, Inventory, Line } from "./types"
-
-function errText(e: unknown): string {
-  return e instanceof Error ? e.message : String(e)
-}
-
-/** The inventory from the module's cache; refresh asks the server to read everything again. */
-function useInventory(api: ModuleAPI) {
-  const [inv, setInv] = useState<Inventory | null>(null)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState("")
-  const load = useCallback(
-    async (refresh: boolean) => {
-      setBusy(true)
-      setError("")
-      try {
-        if (refresh) await api.post("refresh")
-        setInv(await api.get<Inventory>("apps"))
-      } catch (e) {
-        setError(errText(e))
-      } finally {
-        setBusy(false)
-      }
-    },
-    [api],
-  )
-  useEffect(() => void load(false), [load])
-  useEvent("manifold.changed", () => void load(false))
-  return { inv, busy, error, load }
-}
+import { findApp, useSnapshot } from "./store"
+import type { App, CacheState, Inventory, Line } from "./types"
 
 function lineItems(line: Line, inv?: Inventory) {
   const npm = [...new Set(Object.values(line.npm ?? {}))].join(", ")
@@ -246,19 +211,21 @@ function Notes({ inv }: { inv: Inventory }) {
   )
 }
 
-function Loading({ error, onRetry }: { error: string; onRetry: () => void }) {
-  if (!error)
+/** Before any inventory: the first read, or why it failed. */
+function Loading({ error, state, onRetry }: { error: string; state: CacheState | null; onRetry: () => void }) {
+  const failed = error || (!state?.refreshing && state?.error)
+  if (!failed)
     return (
       <div className="flex flex-1 items-center justify-center gap-2 p-6">
         <Spinner />
-        <Text tone="muted">Reading the orgs…</Text>
+        <Text tone="muted">Reading the orgs for the first time…</Text>
       </div>
     )
   return (
     <Empty>
       <EmptyHeader>
         <EmptyTitle>The inventory could not be read</EmptyTitle>
-        <EmptyDescription>{error}</EmptyDescription>
+        <EmptyDescription>{failed}</EmptyDescription>
       </EmptyHeader>
       <EmptyContent>
         <Button variant="outline" size="sm" onClick={onRetry}>
@@ -269,10 +236,44 @@ function Loading({ error, onRetry }: { error: string; onRetry: () => void }) {
   )
 }
 
+/** Over an inventory already drawn: a refresh that failed, or a server that did not answer. */
+function RefreshProblem({ error, state }: { error: string; state: CacheState | null }) {
+  const text = error
+    ? `Could not reach the server: ${error}`
+    : state?.error && !state.refreshing
+      ? `The last refresh failed, so this is the previous read: ${state.error}`
+      : ""
+  if (!text) return null
+  return (
+    <Text tone="muted" role="alert">
+      {text}
+    </Text>
+  )
+}
+
+/** "read 3m ago", and "refreshing" while the server reads again. */
+function freshness(inv: Inventory, state: CacheState | null, kept: boolean): string[] {
+  const out = [`read ${ago(inv.generated_at)}`]
+  if (state?.refreshing) out.push("refreshing…")
+  else if (kept) out.push("checking for updates…")
+  return out
+}
+
+function refreshAction(state: CacheState | null, refresh: () => void) {
+  return {
+    id: "refresh",
+    label: state?.refreshing ? "Refreshing" : "Refresh",
+    icon: <Icon name="refresh-cw" size={14} />,
+    onSelect: refresh,
+    pending: state?.refreshing ?? false,
+    disabled: state?.refreshing ?? false,
+  }
+}
+
 function AppsView({ win, desk, api }: ViewProps) {
   const selected = typeof win.args?.app === "string" ? win.args.app : ""
-  const { inv, busy, error, load } = useInventory(api)
-  const app = useMemo(() => inv?.apps.find((a) => a.key === selected), [inv, selected])
+  const { inv, state, kept, error, load, refresh: refreshNow } = useSnapshot(api)
+  const app = useMemo(() => (inv && selected ? findApp(inv.apps, selected) : undefined), [inv, selected])
 
   useEffect(() => {
     desk.report(win.id, { kind: "data", ref: selected ? `manifold:${selected}` : "manifold:apps" })
@@ -282,14 +283,7 @@ function AppsView({ win, desk, api }: ViewProps) {
     if (wantsNewWindow(e)) openApp(desk, a)
     else void desk.setArgs(win.id, { ...win.args, app: a.key })
   }
-  const refresh = {
-    id: "refresh",
-    label: "Refresh",
-    icon: <Icon name="refresh-cw" size={14} />,
-    onSelect: () => void load(true),
-    pending: busy,
-    disabled: busy,
-  }
+  const refresh = refreshAction(state, () => void refreshNow())
 
   if (selected && app && inv) {
     return (
@@ -321,6 +315,9 @@ function AppsView({ win, desk, api }: ViewProps) {
           ]}
         />
         <div className="min-h-0 flex-1 overflow-y-auto">
+          <div className="px-3 pt-3">
+            <RefreshProblem error={error} state={state} />
+          </div>
           <AppDetailBody app={app} line={inv.line} />
         </div>
       </div>
@@ -351,7 +348,7 @@ function AppsView({ win, desk, api }: ViewProps) {
               ...(["current", "behind", "incoherent", "unknown"] as const)
                 .filter((s) => counts[s])
                 .map((s) => `${counts[s]} ${s}`),
-              `read ${ago(inv.generated_at)}`,
+              ...freshness(inv, state, kept),
               ...(inv.line.proxy_latest && inv.line.proxy_latest !== inv.line.surface
                 ? [`Go proxy @latest still ${inv.line.proxy_latest}`]
                 : []),
@@ -361,15 +358,11 @@ function AppsView({ win, desk, api }: ViewProps) {
       </ViewHeader>
       <div className="@container min-h-0 flex-1 overflow-y-auto">
         {!inv ? (
-          <Loading error={error} onRetry={() => void load(false)} />
+          <Loading error={error} state={state} onRetry={() => void (error ? load() : refreshNow())} />
         ) : (
           <div className="flex min-w-0 flex-col gap-4 p-3">
             <KeyValueStrip density="compact" items={lineItems(inv.line, inv)} />
-            {error && (
-              <Text tone="muted" role="alert">
-                Refresh failed: {error}
-              </Text>
-            )}
+            <RefreshProblem error={error} state={state} />
             {apps.length === 0 ? (
               <Empty>
                 <EmptyHeader>
@@ -395,35 +388,17 @@ function AppsView({ win, desk, api }: ViewProps) {
   )
 }
 
-/** One app in a window of its own (manifold.open with an app, or a modifier-click). */
+/** One app in a window of its own (manifold.open with an app, or a modifier-click). It reads the
+ * same inventory as the Apps window, so it draws at once too. */
 function AppView({ win, desk, api }: ViewProps) {
   const ref = typeof win.args?.app === "string" ? win.args.app : (win.key ?? "")
-  const [detail, setDetail] = useState<AppDetail | null>(null)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState("")
-  const load = useCallback(
-    async (refresh: boolean) => {
-      if (!ref) return
-      setBusy(true)
-      setError("")
-      try {
-        setDetail(await api.get<AppDetail>(`app?ref=${encodeURIComponent(ref)}${refresh ? "&refresh=1" : ""}`))
-      } catch (e) {
-        setError(errText(e))
-      } finally {
-        setBusy(false)
-      }
-    },
-    [api, ref],
-  )
-  useEffect(() => void load(false), [load])
-  useEvent("manifold.changed", () => void load(false))
+  const { inv, state, error, load, refresh: refreshNow } = useSnapshot(api)
+  const app = useMemo(() => (inv && ref ? findApp(inv.apps, ref) : undefined), [inv, ref])
   useEffect(() => {
     desk.report(win.id, { kind: "data", ref: `manifold:${ref}` })
-    if (detail) void desk.setTitle(win.id, detail.app.id)
-  }, [desk, win.id, ref, detail])
+    if (app) void desk.setTitle(win.id, app.id)
+  }, [desk, win.id, ref, app])
 
-  const app = detail?.app
   return (
     <div className="flex h-full min-h-0 flex-col bg-background">
       <ViewHeader
@@ -431,14 +406,7 @@ function AppView({ win, desk, api }: ViewProps) {
         title={app ? <AppTitle app={app} /> : ref || "App"}
         description={app ? `${app.repo} · ${app.path}` : undefined}
         actions={[
-          {
-            id: "refresh",
-            label: "Refresh",
-            icon: <Icon name="refresh-cw" size={14} />,
-            onSelect: () => void load(true),
-            pending: busy,
-            disabled: busy,
-          },
+          refreshAction(state, () => void refreshNow()),
           {
             id: "apps",
             label: "All apps",
@@ -446,19 +414,30 @@ function AppView({ win, desk, api }: ViewProps) {
             onSelect: () => void desk.open("manifold"),
           },
         ]}
-      />
+      >
+        {inv && <MetaLine items={freshness(inv, state, false)} />}
+      </ViewHeader>
       <div className="min-h-0 flex-1 overflow-y-auto">
-        {detail ? (
-          <AppDetailBody app={detail.app} line={detail.line} />
-        ) : !ref ? (
+        {app && inv ? (
+          <>
+            <div className="px-3 pt-3">
+              <RefreshProblem error={error} state={state} />
+            </div>
+            <AppDetailBody app={app} line={inv.line} />
+          </>
+        ) : !ref || inv ? (
           <Empty>
             <EmptyHeader>
-              <EmptyTitle>No app named</EmptyTitle>
-              <EmptyDescription>Open this window with an app id or repository.</EmptyDescription>
+              <EmptyTitle>{ref ? `No Manifold app "${ref}"` : "No app named"}</EmptyTitle>
+              <EmptyDescription>
+                {ref
+                  ? "No app, repository or key by that name in the last read of the orgs."
+                  : "Open this window with an app id or repository."}
+              </EmptyDescription>
             </EmptyHeader>
           </Empty>
         ) : (
-          <Loading error={error} onRetry={() => void load(false)} />
+          <Loading error={error} state={state} onRetry={() => void (error ? load() : refreshNow())} />
         )}
       </div>
     </div>
