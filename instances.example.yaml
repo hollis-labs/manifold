@@ -1,0 +1,12 @@
+# Running instances for Manifold to ask for /api/version. Copy to ~/.config/manifold/instances.yaml
+# (or point MANIFOLD_INSTANCES at a file). It is optional: without it no instances are reported.
+#
+# app is the app's id from its surface.yaml, its repository (owner/name or name) or its inventory key.
+# name tells instances of one app apart. url is where the instance answers; /api/version is added.
+# Keep real addresses out of this repository: it is public.
+- app: basalisk
+  name: local
+  url: http://127.0.0.1:8190
+- app: exo
+  name: local
+  url: http://127.0.0.1:8470

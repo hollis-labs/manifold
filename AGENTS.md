@@ -2,7 +2,8 @@
 
 A Surface desk app: a Go server built on `github.com/hollis-labs/surface` (v0.27.3) and a page built on
 `@hollis-labs/surface-page` (windows that tile, tab and float, the palette, the agent panel, cards). The app's own work is its
-modules: Go in `modules/<id>/`, each view in `src/modules/<id>.tsx`.
+modules: Go in `modules/<id>/`, its views in `modules/<id>/web/index.tsx`. The app is `cmd/manifold/surface.yaml`;
+`make generate` writes the rest of `cmd/manifold` and `web/src/generated/manifold.ts` from it (commit them).
 
 ## The interface
 
@@ -30,7 +31,7 @@ Its rules are Surface's. Read `docs/building-a-view.md` and `docs/gui.md` in git
 
 ```sh
 make setup        # once: npm install, install the components from the registry, go mod tidy
-make check        # what CI runs: ui-verify, lint, typecheck, build, go vet, go test, go build
+make check        # what CI runs: generate-check, ui-verify, lint, typecheck, build, go vet, go test -race, go build, scan
 npm run dev       # the page with hot reload, against a running server (make serve)
 npx surface-ui add <name>      # install a registry component (and what it needs), then commit it
 npx surface-ui verify          # every installed file matches the registry at the lock's ref
@@ -48,7 +49,7 @@ commit.
 
 - A module imports `github.com/hollis-labs/surface/module` and nothing else of Surface. Its view imports only
   `@hollis-labs/surface-page/sdk` and the installed components. `docs/writing-a-module.md` in the Surface repository is the
-  guide; `modules/start` is the smallest example.
+  guide; `modules/manifold` is this app's one module.
 - Agent tools are Go (`module.Tool`), never page code. The desk is the server's: a view asks the desk, it does not keep
   window state.
 - Tests and browser checks use a throwaway `MANIFOLD_DATA_DIR`.
