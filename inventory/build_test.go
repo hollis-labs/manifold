@@ -23,6 +23,8 @@ type fakeWeb struct {
 	mu     sync.Mutex
 	routes map[string]fakeResp
 	seen   []string
+	// lenient answers an unknown URL with an error instead of failing the test.
+	lenient bool
 }
 
 type fakeResp struct {
@@ -44,7 +46,9 @@ func (f *fakeWeb) RoundTrip(r *http.Request) (*http.Response, error) {
 	resp, ok := f.routes[u]
 	f.mu.Unlock()
 	if !ok {
-		f.t.Errorf("unexpected request: %s", u)
+		if !f.lenient {
+			f.t.Errorf("unexpected request: %s", u)
+		}
 		return nil, errors.New("no route: " + u)
 	}
 	if resp.block {
@@ -348,5 +352,49 @@ func TestServiceCache(t *testing.T) {
 	wg.Wait()
 	if builds.Load() != 4 {
 		t.Errorf("concurrent gets: %d builds, want 4", builds.Load())
+	}
+}
+
+func TestBuildCutShortIsNotKept(t *testing.T) {
+	f := newFakeWeb(t)
+	cfg := testConfig(t, f)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	f.lenient = true // a canceled build may reach any route, or none
+	if inv, err := Build(ctx, cfg); err == nil {
+		t.Fatalf("a canceled build returned an inventory: %d apps, %v", len(inv.Apps), inv.Errors)
+	}
+
+	// Every org failing to list is an error, not an empty inventory.
+	f2 := &fakeWeb{t: t, routes: map[string]fakeResp{
+		gh + "/orgs/acme/repos?type=all&per_page=100": {status: 502, body: `{"message":"bad gateway"}`},
+	}}
+	cfg2 := testConfig(t, f2)
+	cfg2.Orgs = []string{"acme"}
+	cfg2.InstancesFile = "-"
+	if _, err := Build(context.Background(), cfg2); err == nil || !strings.Contains(err.Error(), "bad gateway") {
+		t.Errorf("nothing listed: %v", err)
+	}
+}
+
+func TestServiceKeepsNoFailedBuild(t *testing.T) {
+	var builds atomic.Int32
+	fail := true
+	s := NewServiceFunc(func(context.Context) (*Inventory, error) {
+		builds.Add(1)
+		if fail {
+			return nil, errors.New("boom")
+		}
+		return &Inventory{}, nil
+	})
+	if _, err := s.Get(context.Background(), false); err == nil {
+		t.Fatal("a failed build returned no error")
+	}
+	if _, _, ok := s.Cached(); ok {
+		t.Error("a failed build was cached")
+	}
+	fail = false
+	if inv, err := s.Get(context.Background(), false); err != nil || inv == nil || builds.Load() != 2 {
+		t.Errorf("after a failure: %v %v builds %d", inv, err, builds.Load())
 	}
 }

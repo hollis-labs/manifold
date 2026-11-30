@@ -83,3 +83,11 @@ func (s *Service) fresh() (*Inventory, bool) {
 	}
 	return nil, false
 }
+
+// NewServiceFunc is a Service whose builds call build: for a caller's tests, or an inventory
+// that comes from somewhere other than Build.
+func NewServiceFunc(build func(context.Context) (*Inventory, error)) *Service {
+	s := NewService(Config{Token: func(context.Context) (string, error) { return "", nil }})
+	s.build = func(ctx context.Context, _ Config) (*Inventory, error) { return build(ctx) }
+	return s
+}

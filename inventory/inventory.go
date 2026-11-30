@@ -7,6 +7,8 @@ package inventory
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"net/http"
 	"path"
 	"sort"
@@ -94,6 +96,10 @@ func Build(ctx context.Context, cfg Config) (*Inventory, error) {
 		}
 		repos = append(repos, list...)
 	}
+	if len(repos) == 0 && len(inv.Errors) > 0 {
+		// Nothing could be listed: an inventory of errors is not one to keep.
+		return nil, errors.New(strings.Join(inv.Errors, "; "))
+	}
 	sort.Slice(repos, func(i, j int) bool { return repos[i].FullName < repos[j].FullName })
 
 	statuses := make([]RepoStatus, len(repos))
@@ -171,6 +177,10 @@ func Build(ctx context.Context, cfg Config) (*Inventory, error) {
 			a.Substrate = ComputeSubstrate(a.Go, line)
 			inv.Apps = append(inv.Apps, a)
 		}
+	}
+	if err := ctx.Err(); err != nil {
+		// Cut short: what was read is partial, and a Service must not cache it.
+		return nil, fmt.Errorf("inventory: %w", err)
 	}
 	matchInstances(inv, instances)
 	inv.Took = cfg.Now().Sub(start).Milliseconds()
