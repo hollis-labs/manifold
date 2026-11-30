@@ -157,6 +157,10 @@ func normalizeLine(app inventory.App, line inventory.Line, c Change) (Change, er
 			n.Substrate = cur
 		}
 	}
+	if n.Substrate == cur {
+		// Nothing to move: the plan, its steps and its PR title leave Substrate out.
+		n.Substrate = ""
+	}
 	return n, nil
 }
 

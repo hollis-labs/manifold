@@ -256,6 +256,9 @@ func TestRoutesNeverWait(t *testing.T) {
 	if out, err := h.Tool("manifold_apps", ""); err != nil || out.(Summary).GeneratedAt.Equal(time.Time{}) {
 		t.Errorf("the tool waited or failed on a stale cache: %v", err)
 	}
+	for i := 0; i < 500 && builds.Load() == 0; i++ { // the warm-up's goroutine may not have begun
+		time.Sleep(time.Millisecond)
+	}
 	if builds.Load() != 1 {
 		t.Errorf("%d builds started, want the one warm-up", builds.Load())
 	}
