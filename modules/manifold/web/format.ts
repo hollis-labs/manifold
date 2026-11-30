@@ -1,5 +1,5 @@
 import type { BadgeTone } from "@/components/ui/badge"
-import type { App, CIRun, Drift, Instance } from "./types"
+import type { App, Change, CheckStatus, CIRun, Drift, Instance, PlanStatus, StepStatus, ToolLevel } from "./types"
 
 export function driftTone(status: Drift["status"]): BadgeTone {
   switch (status) {
@@ -94,6 +94,75 @@ export function ago(iso: string, now = Date.now()): string {
   return `${Math.round(s / 86400)} d ago`
 }
 
-function plural(n: number, word: string): string {
+/** One change of a plan in words: "add module notes". */
+export function changeText(c: Change): string {
+  switch (c.kind) {
+    case "set_line": {
+      const parts = [c.surface && `Surface ${c.surface}`, c.substrate && `Substrate ${shortVersion(c.substrate)}`]
+      return `move to the line (${parts.filter(Boolean).join(", ") || "current"})`
+    }
+    case "add_module":
+      return `add module ${c.module}`
+    case "remove_module":
+      return `remove module ${c.module}`
+    case "set_field":
+      return c.value ? `set ${c.field} to ${c.value}` : `clear ${c.field}`
+    default:
+      return JSON.stringify(c)
+  }
+}
+
+export function planTone(s: PlanStatus): BadgeTone {
+  switch (s) {
+    case "ready":
+      return "success"
+    case "applied":
+      return "info"
+    case "failed":
+      return "destructive"
+    case "running":
+      return "attention"
+    default:
+      return "neutral"
+  }
+}
+
+export function stepTone(s: StepStatus | CheckStatus): BadgeTone {
+  switch (s) {
+    case "ok":
+      return "success"
+    case "failed":
+      return "destructive"
+    case "running":
+      return "attention"
+    default:
+      return "neutral"
+  }
+}
+
+/** A tool's level: read is safe, act does something, write changes data. */
+export function levelTone(level: ToolLevel): BadgeTone {
+  switch (level) {
+    case "read":
+      return "neutral"
+    case "act":
+      return "info"
+    case "write":
+      return "warning"
+    default:
+      return "attention"
+  }
+}
+
+/** "820 ms", "14.2 s", "2 min 5 s". */
+export function tookText(ms?: number): string {
+  if (ms === undefined) return ""
+  if (ms < 1000) return `${ms} ms`
+  if (ms < 60_000) return `${(ms / 1000).toFixed(1)} s`
+  const s = Math.round(ms / 1000)
+  return s % 60 ? `${Math.floor(s / 60)} min ${s % 60} s` : `${s / 60} min`
+}
+
+export function plural(n: number, word: string): string {
   return `${n} ${n === 1 ? word : word.endsWith("ch") ? `${word}es` : `${word}s`}`
 }
