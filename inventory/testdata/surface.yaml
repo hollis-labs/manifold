@@ -1,0 +1,10 @@
+# A desk app with a local module, two of Surface's and one from elsewhere.
+app: desk
+title: Desk
+addr: 127.0.0.1:8300
+auth: identity
+modules:
+  - notes
+  - desk
+  - files
+  - { id: planner, import: example.com/me/planner, web: ../planner/web/index.tsx }

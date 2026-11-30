@@ -4,7 +4,10 @@ go 1.26.11
 
 require github.com/hollis-labs/surface v0.27.3
 
-require github.com/hollis-labs/substrate v0.1.1-0.20261129211305-786189ce2e4c
+require (
+	github.com/hollis-labs/substrate v0.1.1-0.20261129211305-786189ce2e4c
+	gopkg.in/yaml.v3 v3.0.1
+)
 
 require (
 	github.com/anthropics/anthropic-sdk-go v1.71.0 // indirect
@@ -107,7 +110,6 @@ require (
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20261005182115-fad411399dd8 // indirect
 	google.golang.org/grpc v1.84.0 // indirect
 	google.golang.org/protobuf v1.36.12 // indirect
-	gopkg.in/yaml.v3 v3.0.1 // indirect
 	modernc.org/libc v1.78.0 // indirect
 	modernc.org/mathutil v1.7.1 // indirect
 	modernc.org/memory v1.12.1 // indirect

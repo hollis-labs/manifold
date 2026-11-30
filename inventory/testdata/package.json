@@ -1,0 +1,14 @@
+{
+  "name": "desk",
+  "private": true,
+  "dependencies": {
+    "@hollis-labs/ade-core": "0.1.0",
+    "@hollis-labs/surface-page": "0.27.1",
+    "@hollis-labs/surface-cards": "^0.27.1",
+    "react": "19.3.0"
+  },
+  "devDependencies": {
+    "@hollis-labs/surface-ui": "0.27.1",
+    "@hollis-labs/surface-genui": "workspace:*"
+  }
+}

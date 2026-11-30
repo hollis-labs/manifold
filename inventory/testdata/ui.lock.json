@@ -1,0 +1,9 @@
+{
+  "registry": "https://raw.githubusercontent.com/hollis-labs/surface/{ref}/registry/r/{name}.json",
+  "ref": "v0.27.1",
+  "uiDir": "src/components/ui",
+  "items": {
+    "button": {"files": {"src/components/ui/button.tsx": "00"}},
+    "card": {"files": {"src/components/ui/card.tsx": "00"}}
+  }
+}
