@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path"
@@ -37,6 +38,7 @@ const (
 	stepUISync    = "surface-ui sync"
 	stepGenerate  = "surface generate"
 	stepTidy      = "go mod tidy"
+	stepGoGen     = "go generate"
 )
 
 // plannedSteps are the steps a plan will take, pending, so a view can show what is ahead.
@@ -56,7 +58,8 @@ func plannedSteps(app inventory.App, changes []Change) []Step {
 	}
 	return append(steps,
 		Step{Name: stepGenerate, Cmd: "go tool surface generate -f " + app.Path, Status: StepPending},
-		Step{Name: stepTidy, Cmd: "go mod tidy", Status: StepPending})
+		Step{Name: stepTidy, Cmd: "go mod tidy", Status: StepPending},
+		Step{Name: stepGoGen, Cmd: "go generate ./...", Status: StepPending})
 }
 
 func lineChange(changes []Change) (Change, bool) {
@@ -363,7 +366,42 @@ func (s *sandbox) steps(ctx context.Context) error {
 	if err := s.run(ctx, stepGenerate, s.goDir, gen); err != nil {
 		return err
 	}
-	return s.run(ctx, stepTidy, s.goDir, []string{"go", "mod", "tidy"})
+	if err := s.run(ctx, stepTidy, s.goDir, []string{"go", "mod", "tidy"}); err != nil {
+		return err
+	}
+	// Files the repository generates from its dependencies (a catalog of the pinned Surface's
+	// modules, say) must follow a version move, or the repository's own up-to-date check fails.
+	if !hasGoGenerate(filepath.Join(s.src, s.goDir)) {
+		s.skip(stepGoGen, "no //go:generate directives in the repository")
+		return nil
+	}
+	return s.run(ctx, stepGoGen, s.goDir, []string{"go", "generate", "./..."})
+}
+
+// hasGoGenerate reports whether any Go file under dir (outside node_modules, vendor and
+// dot-directories) has a //go:generate directive.
+func hasGoGenerate(dir string) bool {
+	found := false
+	_ = filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || found {
+			return filepath.SkipDir
+		}
+		if d.IsDir() {
+			if n := d.Name(); p != dir && (n == "node_modules" || n == "vendor" || strings.HasPrefix(n, ".")) {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if !strings.HasSuffix(p, ".go") {
+			return nil
+		}
+		if b, err := os.ReadFile(p); err == nil && (bytes.HasPrefix(b, []byte("//go:generate ")) || bytes.Contains(b, []byte("\n//go:generate "))) {
+			found = true
+			return filepath.SkipAll
+		}
+		return nil
+	})
+	return found
 }
 
 // edit makes the file edits: surface.yaml, the package.json pins and the lock's ref. It

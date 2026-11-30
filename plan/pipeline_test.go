@@ -201,8 +201,9 @@ func TestPipelineAndApply(t *testing.T) {
 	}
 
 	want := map[string]string{
-		stepClone: StepOK, stepEdit: StepOK, stepGetSurf: StepOK, stepGetSubstr: StepSkipped,
+		stepClone: StepOK, stepEdit: StepOK, stepGetSurf: StepOK, // Substrate already on the line: no step
 		stepNPM: StepOK, stepUISync: StepOK, stepGenerate: StepOK, stepTidy: StepOK,
+		stepGoGen: StepSkipped, // testdata/repo has no //go:generate
 	}
 	for _, s := range p.Steps {
 		if want[s.Name] != s.Status {
@@ -425,5 +426,36 @@ func TestPlanBasesOnLiveHead(t *testing.T) {
 	}
 	if p.BaseSHA != live {
 		t.Errorf("base %s, want the branch's tip %s (cached %s)", p.BaseSHA, live, cached)
+	}
+}
+
+func TestHasGoGenerate(t *testing.T) {
+	dir := t.TempDir()
+	write := func(rel, body string) {
+		t.Helper()
+		p := filepath.Join(dir, rel)
+		if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("main.go", "package main\n\nfunc main() {}\n")
+	write("node_modules/x/gen.go", "package x\n\n//go:generate echo no\n")
+	write(".hidden/gen.go", "package h\n\n//go:generate echo no\n")
+	if hasGoGenerate(dir) {
+		t.Error("found a directive in node_modules or a dot-directory")
+	}
+	write("catalog/catalog.go", "package catalog\n\n//go:generate go run ./gen\n")
+	if !hasGoGenerate(dir) {
+		t.Error("missed catalog/catalog.go's directive")
+	}
+	dir2 := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir2, "a.go"), []byte("//go:generate echo first line\npackage a\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if !hasGoGenerate(dir2) {
+		t.Error("missed a directive on the first line")
 	}
 }

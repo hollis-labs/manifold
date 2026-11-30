@@ -180,7 +180,8 @@ func TestNormalize(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got[0].Surface != "v0.27.3" || got[0].Substrate != testLine.Substrate {
+	// The app already pins the line's Substrate: nothing to move, so it is left out.
+	if got[0].Surface != "v0.27.3" || got[0].Substrate != "" {
 		t.Errorf("defaults: %+v", got[0])
 	}
 
@@ -214,11 +215,12 @@ func TestNormalize(t *testing.T) {
 	if _, err := Normalize(ahead, testLine, []Change{{Kind: "set_line"}}); err == nil || !strings.Contains(err.Error(), "@hollis-labs/surface-page in package.json pins v0.27.4") {
 		t.Errorf("npm ahead: %v", err)
 	}
-	// A line whose Substrate is older than the app's keeps the app's instead of failing.
+	// A line whose Substrate is older than the app's keeps the app's instead of failing (and,
+	// unchanged, leaves it out).
 	newer := testApp("abc")
 	newer.Go.Substrate = "v0.1.1-0.20261201000000-bbbbbbbbbbbb"
 	got, err = Normalize(newer, testLine, []Change{{Kind: "set_line"}})
-	if err != nil || got[0].Substrate != newer.Go.Substrate {
+	if err != nil || got[0].Substrate != "" {
 		t.Errorf("older line substrate: %+v %v", got, err)
 	}
 	// The line not known yet: a version must be named.

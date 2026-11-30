@@ -209,6 +209,9 @@ func TestCatalogNeverWaits(t *testing.T) {
 	if s := out.(CatalogSummary); !s.Stale || len(s.Presets) != 4 {
 		t.Errorf("summary from the stale cache: %+v", s)
 	}
+	for i := 0; i < 500 && builds.Load() == 0; i++ { // the background build's goroutine may not have begun
+		time.Sleep(time.Millisecond)
+	}
 	if builds.Load() != 1 {
 		t.Errorf("%d builds started, want one", builds.Load())
 	}
