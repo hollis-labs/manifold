@@ -74,7 +74,10 @@ func TestNewAppRoutes(t *testing.T) {
 	if gm, _ := p.File("go.mod"); !strings.Contains(gm.Content, "require github.com/hollis-labs/surface v"+newapp.SurfaceVersion+"\n") {
 		t.Errorf("go.mod:\n%s", gm.Content)
 	}
-	for _, key := range []string{`"tree_summary":{"files":`, `"warnings":[`, `"errors":[]`, `"next_steps":[`, `"inputs":{`, `"version":"0.1.0"`} {
+	if p.Version == "" || p.Version != list.Presets[0].Version {
+		t.Errorf("version %q, the preset's is %q", p.Version, list.Presets[0].Version)
+	}
+	for _, key := range []string{`"tree_summary":{"files":`, `"warnings":[`, `"errors":[]`, `"next_steps":[`, `"inputs":{`, `"version":"`} {
 		if !strings.Contains(body, key) {
 			t.Errorf("the answer lacks %s", key)
 		}
@@ -84,6 +87,7 @@ func TestNewAppRoutes(t *testing.T) {
 	for _, c := range []struct{ body, field string }{
 		{`{"preset":"surface-desk","inputs":{}}`, "repo_name"},
 		{`{"preset":"surface-desk","inputs":{"repo_name":"demo","kind":"plain"}}`, "kind"},
+		{`{"preset":"surface-desk","inputs":{"repo_name":"` + strings.Repeat("a", 41) + `"}}`, "repo_name"},
 		{`{"preset":"nope","inputs":{"repo_name":"demo"}}`, "preset"},
 		{`{"preset":`, "body"},
 	} {
@@ -136,8 +140,8 @@ func TestNewAppTool(t *testing.T) {
 		t.Errorf("key files: %+v", r.KeyFiles)
 	}
 	b, _ := json.Marshal(r)
-	if strings.Contains(string(b), `"content":"// Command demo`) {
-		t.Error("the tool returned main.go's contents")
+	if strings.Contains(string(b), "package main") {
+		t.Error("the tool returned the contents of a Go file")
 	}
 
 	if _, err := newAppTool(t, m, h, `{"preset":"surface-desk","inputs":{}}`); err == nil || !strings.HasPrefix(err.Error(), "repo_name: ") {

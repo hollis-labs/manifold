@@ -471,10 +471,12 @@ export function fixtureApply(id: string): Plan {
 }
 
 const NAME_PATTERN = "^[a-z][a-z0-9-]*$"
+/** surface-desk's repo_name is an app id `surface generate` accepts: at most 40 characters. */
+const APP_ID_PATTERN = "^[a-z][a-z0-9-]{0,39}$"
 const TITLE_PATTERN = "^[^\\x00-\\x1f\\x7f]*$"
 const VERSION_PATTERN = "^[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z]+([.-][0-9A-Za-z]+)*)?$"
 
-function commonInputs(kind: string, what: string): NewAppInput[] {
+function commonInputs(kind: string, what: string, namePattern = NAME_PATTERN): NewAppInput[] {
   return [
     { name: "kind", type: "enum", required: false, default: kind, enum: [kind] },
     {
@@ -482,7 +484,7 @@ function commonInputs(kind: string, what: string): NewAppInput[] {
       type: "string",
       required: true,
       description: `${what} (lowercase, hyphens allowed)`,
-      pattern: NAME_PATTERN,
+      pattern: namePattern,
     },
     {
       name: "title",
@@ -496,7 +498,7 @@ function commonInputs(kind: string, what: string): NewAppInput[] {
       name: "surface_version",
       type: "string",
       required: false,
-      default: "0.27.3",
+      default: "0.27.6",
       description: "The Surface release. The registry is read at the tag v<this>",
       pattern: VERSION_PATTERN,
     },
@@ -510,12 +512,12 @@ export function fixtureNewAppPresets(): { presets: NewAppPreset[] } {
       {
         id: "surface-desk",
         source: "surface",
-        version: "0.1.0",
+        version: "0.2.0",
         description:
           "A Surface desk app: a Go server on github.com/hollis-labs/surface and its page on @hollis-labs/surface-page (windows, the agent panel, cards), with a starter module",
         desk: true,
         inputs: [
-          ...commonInputs("desk", "Repository, binary and app name"),
+          ...commonInputs("desk", "Repository, binary and app name", APP_ID_PATTERN),
           {
             name: "github_owner",
             type: "string",
@@ -549,33 +551,32 @@ export function fixtureNewAppPresets(): { presets: NewAppPreset[] } {
 
 /** The tree surface-desk renders, by path ("<name>" is repo_name), size and the preset that wrote it. */
 const DESK_TREE: [string, number, string][] = [
-  [".folio.yaml", 4240, "folio"],
-  [".github/workflows/ci.yml", 934, "surface-ui"],
-  [".gitignore", 76, "surface-ui"],
-  ["AGENTS.md", 3973, "surface-ui"],
-  ["Makefile", 1837, "surface-ui"],
-  ["README.md", 1115, "surface-ui"],
-  ["agents/README.md", 1298, "agent-dir"],
-  ["agents/assistant/agent.md", 573, "agent-dir"],
-  ["agents/assistant/host.yaml", 89, "agent-dir"],
-  ["biome.json", 1583, "surface-ui"],
-  ["cmd/<name>/surface.yaml", 278, "manifold"],
-  ["go.mod", 174, "surface-desk"],
+  [".folio.yaml", 4134, "folio"],
+  [".github/workflows/ci.yml", 1101, "surface-ui"],
+  [".gitignore", 319, "surface-ui"],
+  ["AGENTS.md", 4389, "surface-ui"],
+  ["Makefile", 2578, "surface-ui"],
+  ["README.md", 1426, "surface-ui"],
+  ["biome.json", 1671, "surface-ui"],
+  ["cmd/<name>/main.go", 515, "surface-desk"],
+  ["cmd/<name>/substrate.yaml", 508, "surface-desk"],
+  ["cmd/<name>/substrate_wiring.go", 762, "surface-desk"],
+  ["cmd/<name>/surface.yaml", 637, "surface-desk"],
+  ["cmd/<name>/surface_wiring.go", 288, "surface-desk"],
+  ["cmd/<name>/webui/dist/.gitkeep", 0, "surface-desk"],
+  ["cmd/<name>/webui/embed.go", 559, "surface-desk"],
+  ["go.mod", 406, "surface-desk"],
   ["index.html", 291, "surface-ui"],
-  ["internal/agentdir/agentdir.go", 1144, "agent-dir"],
-  ["internal/agentdir/agentdir_test.go", 2573, "agent-dir"],
-  ["main.go", 1972, "surface-desk"],
-  ["modules/start/start.go", 1621, "surface-desk"],
+  ["modules/start/start.go", 1627, "surface-desk"],
   ["modules/start/start_test.go", 422, "surface-desk"],
+  ["modules/start/web/index.tsx", 1263, "surface-desk"],
   ["package.json", 1308, "surface-ui"],
-  ["src/index.css", 764, "surface-ui"],
-  ["src/main.tsx", 426, "surface-desk"],
-  ["src/modules/start.tsx", 1257, "surface-desk"],
-  ["tsconfig.json", 478, "surface-ui"],
+  ["src/index.css", 1018, "surface-ui"],
+  ["src/main.tsx", 522, "surface-desk"],
+  ["tsconfig.json", 510, "surface-ui"],
   ["ui.lock.json", 170, "surface-ui"],
-  ["vite.config.ts", 1580, "surface-ui"],
-  ["webui/dist/.gitkeep", 0, "surface-desk"],
-  ["webui/embed.go", 497, "surface-desk"],
+  ["vite.config.ts", 1856, "surface-ui"],
+  ["web/src/generated/<name>.ts", 296, "surface-desk"],
 ]
 
 function deskContent(path: string, v: Record<string, unknown>): string | undefined {
@@ -584,11 +585,14 @@ function deskContent(path: string, v: Record<string, unknown>): string | undefin
   switch (path) {
     case `cmd/${name}/surface.yaml`:
       return [
-        `# ${title}: a Surface desk app. Everything else in cmd/${name} is generated from this file:`,
-        `#   go tool surface generate -f cmd/${name}/surface.yaml`,
-        "# modules are this repository's modules/<id> (or Surface's), in start order.",
+        `# ${title}: a Surface desk app. This file is the app: its name, where it listens and`,
+        "# the modules it is made of, in start order.",
+        "#",
+        `# Everything else in cmd/${name}, and the page's module list`,
+        `# (web/src/generated/${name}.ts), is generated from it. After editing it:`,
+        `#   go tool surface generate -f cmd/${name}/surface.yaml   (make generate)`,
         `app: ${name}`,
-        `title: ${title}`,
+        `title: ${JSON.stringify(title)}`,
         `addr: 127.0.0.1:${v.port}`,
         "modules:",
         "  - start",
@@ -596,7 +600,7 @@ function deskContent(path: string, v: Record<string, unknown>): string | undefin
       ].join("\n")
     case "go.mod":
       return `module github.com/${v.github_owner}/${name}\n\ngo 1.26\n\nrequire github.com/hollis-labs/surface v${v.surface_version}\n`
-    case "webui/dist/.gitkeep":
+    case `cmd/${name}/webui/dist/.gitkeep`:
       return ""
     default:
       return path.endsWith(".md") ? `# ${title}\n\n(The fixture keeps only a few files' contents.)\n` : undefined
@@ -636,16 +640,15 @@ export function fixtureNewAppPreview(req: NewAppRequest): NewAppPreview {
     inputs: v,
     files,
     tree_summary: { files: files.length, bytes: files.reduce((n, f) => n + f.size, 0) },
-    warnings: [
-      `cmd/${name}/surface.yaml is Manifold's layer, not ${preset.id}'s: once \`go tool surface generate\` writes cmd/${name}, the preset's root main.go and webui/ are left over`,
-    ],
+    warnings: [],
     errors: [],
     next_steps: [
       `folio new ${preset.id} ${name} --non-interactive --yes --input repo_name=${name}`,
       `cd ${name} && git init`,
-      "make setup   # npm install, the registry components, go mod tidy",
-      `go tool surface generate -f cmd/${name}/surface.yaml`,
+      `make setup   # npm install, the registry components, go mod tidy, go tool surface generate -f cmd/${name}/surface.yaml`,
+      "git add -A   # make check's generate-check fails on generated files git does not track",
       "make check",
+      `git commit -m 'Scaffold with folio ${preset.id}'`,
     ],
   }
 }
