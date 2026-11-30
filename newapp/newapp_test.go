@@ -83,8 +83,10 @@ func TestPreviewSurfaceDesk(t *testing.T) {
 		t.Errorf("errors: %v", p.Errors)
 	}
 
+	// The preset renders the app's surface.yaml and what `surface generate` writes from it:
+	// Manifold's layer adds nothing.
 	sy, ok := p.File("cmd/demo/surface.yaml")
-	if !ok || sy.Layer != Layer || !sy.Text {
+	if !ok || sy.Layer != "surface-desk" || !sy.Text {
 		t.Fatalf("cmd/demo/surface.yaml: %+v", sy)
 	}
 	var man struct {
@@ -94,22 +96,34 @@ func TestPreviewSurfaceDesk(t *testing.T) {
 	if err := yaml.Unmarshal([]byte(sy.Content), &man); err != nil || man.App != "demo" || man.Title != "Demo" || man.Addr != "127.0.0.1:8300" || len(man.Modules) != 1 {
 		t.Errorf("surface.yaml %+v %v:\n%s", man, err, sy.Content)
 	}
+	for _, f := range p.Files {
+		if f.Layer == Layer {
+			t.Errorf("%s is Manifold's layer, but the preset renders a surface.yaml", f.Path)
+		}
+		if strings.HasPrefix(f.Path, "agents/") || strings.HasPrefix(f.Path, "internal/agentdir/") || f.Layer == "agent-dir" {
+			t.Errorf("surface-desk no longer composes agent-dir, but the preview has %s (%s)", f.Path, f.Layer)
+		}
+	}
 
 	gomod, ok := p.File("go.mod")
 	if !ok || gomod.Layer != "surface-desk" {
 		t.Fatalf("go.mod: %+v", gomod)
 	}
-	if !strings.Contains(gomod.Content, "\nrequire github.com/hollis-labs/surface v"+SurfaceVersion+"\n") ||
+	if !strings.Contains(gomod.Content, "\nrequire github.com/hollis-labs/surface "+SurfaceModVersion+"\n") ||
 		!strings.HasPrefix(gomod.Content, "module github.com/hollis-labs/demo\n") {
-		t.Errorf("go.mod does not pin Surface exactly:\n%s", gomod.Content)
+		t.Errorf("go.mod does not pin Surface at %s exactly:\n%s", SurfaceModVersion, gomod.Content)
 	}
 	for path, layer := range map[string]string{
-		"main.go": "surface-desk", "package.json": "surface-ui", "ui.lock.json": "surface-ui",
-		"agents/README.md": "agent-dir", ".folio.yaml": "folio", "modules/start/start.go": "surface-desk",
+		"package.json": "surface-ui", "ui.lock.json": "surface-ui", "Makefile": "surface-ui",
+		".folio.yaml": "folio", "modules/start/start.go": "surface-desk",
+		"cmd/demo/main.go": "surface-desk", "web/src/generated/demo.ts": "surface-desk",
 	} {
 		if f, ok := p.File(path); !ok || f.Layer != layer || !f.Text || f.Content == "" || f.Mode == "" {
 			t.Errorf("%s: %+v", path, f)
 		}
+	}
+	if _, ok := p.File("main.go"); ok {
+		t.Error("a root main.go: the app's main is cmd/demo/main.go")
 	}
 	if pj, _ := p.File("package.json"); !strings.Contains(pj.Content, `"`+SurfaceVersion+`"`) {
 		t.Errorf("package.json does not pin the Surface packages at %s:\n%s", SurfaceVersion, pj.Content)
@@ -126,64 +140,92 @@ func TestPreviewSurfaceDesk(t *testing.T) {
 		t.Errorf("summary %+v for %d files, %d bytes", p.TreeSummary, len(p.Files), bytes)
 	}
 
-	joined := strings.Join(p.Warnings, "\n")
-	if !strings.Contains(joined, "github.com/hollis-labs/substrate v0.1.1-0.20261119145946-6a4bb696c942") || !strings.Contains(joined, "cmd/demo/surface.yaml is Manifold's layer") {
+	if joined := strings.Join(p.Warnings, "\n"); strings.Contains(joined, "Manifold's layer") || strings.Contains(joined, "main.go") {
 		t.Errorf("warnings: %v", p.Warnings)
 	}
 	steps := strings.Join(p.NextSteps, "\n")
 	for _, want := range []string{
 		"folio@" + FolioVersion + " --preset-pack surface-v" + SurfaceVersion + "/scaffolding new surface-desk demo --non-interactive --yes",
 		"--input repo_name=demo", "--input surface_version=" + SurfaceVersion,
-		"go tool surface generate -f cmd/demo/surface.yaml",
+		"make setup", "go tool surface generate -f cmd/demo/surface.yaml", "make check",
 	} {
 		if !strings.Contains(steps, want) {
 			t.Errorf("next steps lack %q:\n%s", want, steps)
 		}
 	}
+	for _, old := range []string{"rm -r", "mkdir", "go get"} {
+		if strings.Contains(steps, old) {
+			t.Errorf("next steps have %q, a step of the hand-wired layout:\n%s", old, steps)
+		}
+	}
 	empty(t, dir)
 }
 
-// This repository was scaffolded from surface-desk at Surface v0.27.3: the same inputs render
-// the same bytes .folio.yaml recorded.
-func TestPreviewMatchesThisRepository(t *testing.T) {
-	b, err := os.ReadFile(filepath.Join("..", ".folio.yaml"))
-	if err != nil {
-		t.Fatal(err)
+// The preview is a function of the preset and its inputs: two renders give the same files, byte
+// for byte, and the digests Folio records in .folio.yaml are those files'. For the inputs this
+// repository was scaffolded with, the app is cmd/manifold/surface.yaml.
+func TestPreviewDeterministic(t *testing.T) {
+	inputs := map[string]any{"repo_name": "manifold", "title": "Manifold", "port": "8196"}
+	e, dir := engine(t)
+	render := func() *Preview {
+		t.Helper()
+		p, err := e.Preview(context.Background(), Request{Preset: "surface-desk", Source: SourceSurface, Inputs: inputs})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p
 	}
-	var rec struct {
-		Inputs map[string]any `yaml:"inputs"`
-		Files  map[string]struct {
+	a, b := render(), render()
+	if len(a.Files) < 20 || len(a.Files) != len(b.Files) {
+		t.Fatalf("%d files, then %d", len(a.Files), len(b.Files))
+	}
+	digests := map[string]string{}
+	for i, f := range a.Files {
+		g := b.Files[i]
+		if f.Path != g.Path || f.Mode != g.Mode || f.Layer != g.Layer {
+			t.Errorf("%s %s %s, then %s %s %s", f.Path, f.Mode, f.Layer, g.Path, g.Mode, g.Layer)
+		}
+		// .folio.yaml records when it was generated; every other file is the same bytes.
+		if f.Path != ".folio.yaml" && (f.Size != g.Size || f.Content != g.Content) {
+			t.Errorf("%s differs between two renders", f.Path)
+		}
+		if f.Text && !f.Truncated {
+			sum := sha256.Sum256([]byte(f.Content))
+			digests[f.Path] = "sha256:" + hex.EncodeToString(sum[:])
+		}
+	}
+	if strings.Join(a.Warnings, "\n") != strings.Join(b.Warnings, "\n") || strings.Join(a.NextSteps, "\n") != strings.Join(b.NextSteps, "\n") {
+		t.Errorf("warnings or next steps differ:\n%v\n%v", a, b)
+	}
+
+	rec, _ := a.File(".folio.yaml")
+	var m struct {
+		Files map[string]struct {
 			Digest string `yaml:"digest_at_gen"`
 		} `yaml:"files"`
 	}
-	if err := yaml.Unmarshal(b, &rec); err != nil {
-		t.Fatal(err)
+	if err := yaml.Unmarshal([]byte(rec.Content), &m); err != nil || len(m.Files) < 20 {
+		t.Fatalf(".folio.yaml: %v, %d files", err, len(m.Files))
 	}
-	e, _ := engine(t)
-	p, err := e.Preview(context.Background(), Request{Preset: "surface-desk", Source: SourceSurface, Inputs: rec.Inputs})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(rec.Files) < 20 {
-		t.Fatalf("only %d files recorded", len(rec.Files))
-	}
-	for path, want := range rec.Files {
-		f, ok := p.File(path)
-		if !ok {
-			t.Errorf("%s: not rendered", path)
-			continue
-		}
-		if f.Truncated || !f.Text {
-			continue
-		}
-		sum := sha256.Sum256([]byte(f.Content))
-		if got := "sha256:" + hex.EncodeToString(sum[:]); got != want.Digest {
-			t.Errorf("%s: %s, recorded %s", path, got, want.Digest)
+	compared := 0
+	for path, r := range m.Files {
+		if got, ok := digests[path]; ok {
+			compared++
+			if got != r.Digest {
+				t.Errorf("%s: %s, recorded %s", path, got, r.Digest)
+			}
 		}
 	}
-	if _, ok := p.File("cmd/manifold/surface.yaml"); !ok {
-		t.Error("no cmd/manifold/surface.yaml")
+	if compared < 20 {
+		t.Errorf("only %d of %d recorded digests compared", compared, len(m.Files))
 	}
+
+	sy, ok := a.File("cmd/manifold/surface.yaml")
+	var man struct{ App string }
+	if !ok || yaml.Unmarshal([]byte(sy.Content), &man) != nil || man.App != "manifold" {
+		t.Errorf("cmd/manifold/surface.yaml: %+v", sy)
+	}
+	empty(t, dir)
 }
 
 func TestPreviewSurfaceApp(t *testing.T) {
@@ -237,18 +279,100 @@ func TestPreviewInputErrors(t *testing.T) {
 	empty(t, dir)
 }
 
-// An app id surface generate refuses renders, with an error saying so.
+// An app id surface generate refuses is the preset's pattern too: a 400 naming repo_name, and
+// nothing renders.
 func TestPreviewLongName(t *testing.T) {
 	e, dir := engine(t)
-	name := strings.Repeat("a", 41)
-	p, err := e.Preview(context.Background(), Request{Preset: "surface-desk", Inputs: map[string]any{"repo_name": name}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(p.Errors) != 1 || !strings.Contains(p.Errors[0], "surface generate") {
-		t.Errorf("errors: %v", p.Errors)
+	_, err := e.Preview(context.Background(), Request{Preset: "surface-desk", Inputs: map[string]any{"repo_name": strings.Repeat("a", 41)}})
+	var ie *InputError
+	if !errors.As(err, &ie) || ie.Field != "repo_name" {
+		t.Fatalf("err %v (%+v), want an input error for repo_name", err, ie)
 	}
 	empty(t, dir)
+}
+
+// A desk preset that renders no surface.yaml gets Manifold's layer: cmd/<app>/surface.yaml, a
+// warning saying whose it is, and next steps that write it and generate from it.
+func TestShapeAddsSurfaceYAML(t *testing.T) {
+	p := Preset{ID: "old-desk", Source: SourceSurface, Desk: true}
+	out := &Preview{
+		Inputs: map[string]any{"repo_name": "notes", "title": "", "port": "8400", "surface_version": SurfaceVersion},
+		Files: []File{
+			{Path: "go.mod", Text: true, Layer: "old-desk", Content: "module example.com/notes\n\nrequire github.com/hollis-labs/surface " + SurfaceModVersion + "\n"},
+			{Path: "main.go", Text: true, Layer: "old-desk", Content: "package main\n"},
+		},
+	}
+	shape(out, p)
+	sy, ok := out.File("cmd/notes/surface.yaml")
+	if !ok || sy.Layer != Layer || !sy.Text || sy.Size != int64(len(sy.Content)) {
+		t.Fatalf("cmd/notes/surface.yaml: %+v", sy)
+	}
+	var man struct {
+		App, Title, Addr string
+		Modules          []string
+	}
+	if err := yaml.Unmarshal([]byte(sy.Content), &man); err != nil || man.App != "notes" || man.Title != "Notes" || man.Addr != "127.0.0.1:8400" || len(man.Modules) != 1 {
+		t.Errorf("surface.yaml %+v %v:\n%s", man, err, sy.Content)
+	}
+	if out.Files[0].Path != "cmd/notes/surface.yaml" {
+		t.Errorf("files are not sorted: %v", out.Files)
+	}
+	if w := strings.Join(out.Warnings, "\n"); !strings.Contains(w, "cmd/notes/surface.yaml is Manifold's layer, not old-desk's") {
+		t.Errorf("warnings: %v", out.Warnings)
+	}
+	steps := strings.Join(out.NextSteps, "\n")
+	for _, want := range []string{
+		"mkdir -p cmd/notes   # then write cmd/notes/surface.yaml",
+		"go get -tool github.com/hollis-labs/surface/cmd/surface@" + SurfaceModVersion, // go.mod has no tool directive
+		"go tool surface generate -f cmd/notes/surface.yaml",
+	} {
+		if !strings.Contains(steps, want) {
+			t.Errorf("next steps lack %q:\n%s", want, steps)
+		}
+	}
+	if len(out.Errors) != 0 {
+		t.Errorf("errors: %v", out.Errors)
+	}
+
+	// A go.mod that already has Surface's generator as a tool needs no go get -tool.
+	out = &Preview{
+		Inputs: map[string]any{"repo_name": "notes"},
+		Files:  []File{{Path: "go.mod", Text: true, Content: "module x\n\ntool (\n\tgithub.com/hollis-labs/surface/cmd/surface\n)\n"}},
+	}
+	shape(out, p)
+	if steps := strings.Join(out.NextSteps, "\n"); strings.Contains(steps, "go get -tool") || !strings.Contains(steps, "go tool surface generate -f cmd/notes/surface.yaml") {
+		t.Errorf("next steps with the tool in go.mod:\n%s", steps)
+	}
+
+	// The preset's own surface.yaml is left as it is.
+	own := File{Path: "cmd/notes/surface.yaml", Text: true, Layer: "old-desk", Content: "app: notes\n"}
+	out = &Preview{Inputs: map[string]any{"repo_name": "notes"}, Files: []File{own}}
+	shape(out, p)
+	if len(out.Files) != 1 || out.Files[0] != own || len(out.Warnings) != 0 {
+		t.Errorf("files %+v, warnings %v", out.Files, out.Warnings)
+	}
+
+	// An app id `surface generate` refuses is an error, whatever the preset's pattern allowed.
+	out = &Preview{Inputs: map[string]any{"repo_name": strings.Repeat("a", 41)}, Files: []File{}}
+	shape(out, p)
+	if len(out.Errors) != 1 || !strings.Contains(out.Errors[0], "surface generate") {
+		t.Errorf("errors: %v", out.Errors)
+	}
+}
+
+// go.mod pinning Substrate below what Surface requires is a warning.
+func TestShapeSubstrateWarning(t *testing.T) {
+	out := &Preview{
+		Inputs: map[string]any{"repo_name": "demo", "surface_version": SurfaceVersion},
+		Files: []File{
+			{Path: "go.mod", Text: true, Content: "module x\n\nrequire github.com/hollis-labs/substrate v0.0.1\n"},
+			{Path: "cmd/demo/surface.yaml", Text: true, Content: "app: demo\n"},
+		},
+	}
+	shape(out, Preset{ID: "surface-desk", Source: SourceSurface, Desk: true})
+	if w := strings.Join(out.Warnings, "\n"); !strings.Contains(w, "pins github.com/hollis-labs/substrate v0.0.1, but Surface v"+SurfaceVersion+" requires "+SubstrateVersion) {
+		t.Errorf("warnings: %v", out.Warnings)
+	}
 }
 
 // A render that runs out of time answers at once; its directory is still removed.

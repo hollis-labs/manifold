@@ -96,7 +96,7 @@ type File struct {
 	// Content is the first ContentLimit bytes of a text file; Truncated says there is more.
 	Content   string `json:"content,omitempty"`
 	Truncated bool   `json:"truncated,omitempty"`
-	// Layer is the preset that wrote the file (surface-ui, agent-dir, surface-desk), "folio"
+	// Layer is the preset that wrote the file (surface-ui, surface-desk), "folio"
 	// for Folio's .folio.yaml, or "manifold" for what Manifold adds.
 	Layer string `json:"layer,omitempty"`
 }

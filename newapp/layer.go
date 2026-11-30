@@ -8,11 +8,12 @@ import (
 	"strings"
 )
 
-// What makes a repository a Manifold app is a surface.yaml with an app: key, which
-// `go tool surface generate` turns into the app's main and wiring. Surface's surface-desk
-// preset (at v0.27.3) renders a desk app with a hand-wired root main.go and no surface.yaml,
-// so the preview adds cmd/<app>/surface.yaml as Manifold's own layer: the file this
-// repository itself added after it was scaffolded from surface-desk.
+// What makes a repository a Manifold app is a surface.yaml with an app: key, from which
+// `go tool surface generate` writes the app's main and wiring. Surface's surface-desk preset
+// renders cmd/<app>/surface.yaml itself, with the wiring generated from it, so a fresh render
+// already is one. Manifold's layer is for a desk preset that does not: the preview then adds
+// cmd/<app>/surface.yaml (the file this repository added after it was scaffolded from an
+// earlier surface-desk), says it is Manifold's, and the next steps write it and generate.
 
 // appIDRe is what `surface generate` accepts as an app or module id.
 var appIDRe = regexp.MustCompile(`^[a-z][a-z0-9-]{0,39}$`)
@@ -42,7 +43,7 @@ func shape(out *Preview, p Preset) {
 	if !p.Desk {
 		out.Warnings = append(out.Warnings, fmt.Sprintf(
 			"%s is a web app with no Go server: it has no surface.yaml, so Manifold will not list it as an app; surface-desk makes one that it does", p.ID))
-		out.NextSteps = nextSteps(out, p, name, "")
+		out.NextSteps = nextSteps(out, p, name, "", false)
 		return
 	}
 
@@ -50,12 +51,17 @@ func shape(out *Preview, p Preset) {
 		out.Errors = append(out.Errors, fmt.Sprintf(
 			"repo_name %q is not an app id `surface generate` accepts (a lowercase letter, then up to 39 lowercase letters, digits or hyphens)", name))
 	}
+	manifest := "cmd/" + name + "/surface.yaml"
+	if _, ok := out.File(manifest); ok {
+		// The preset's own: a fresh render is already a Manifold app.
+		out.NextSteps = nextSteps(out, p, name, manifest, false)
+		return
+	}
 	title, _ := out.Inputs["title"].(string)
 	if title == "" {
 		title = defaultTitle(name)
 	}
 	port, _ := out.Inputs["port"].(string)
-	manifest := "cmd/" + name + "/surface.yaml"
 	body := fmt.Sprintf(`# %s: a Surface desk app. Everything else in cmd/%s is generated from this file:
 #   go tool surface generate -f cmd/%s/surface.yaml
 # modules are this repository's modules/<id> (or Surface's), in start order.
@@ -68,14 +74,18 @@ modules:
 	out.Files = append(out.Files, File{Path: manifest, Size: int64(len(body)), Mode: "0644", Text: true, Content: body, Layer: Layer})
 	sort.Slice(out.Files, func(i, j int) bool { return out.Files[i].Path < out.Files[j].Path })
 	out.Warnings = append(out.Warnings, fmt.Sprintf(
-		"%s is Manifold's layer, not %s's: once `go tool surface generate` writes cmd/%s (main.go, wiring, webui/), the preset's root main.go and webui/ are left over",
-		manifest, p.ID, name))
-	out.NextSteps = nextSteps(out, p, name, manifest)
+		"%s is Manifold's layer, not %s's: the preset renders no surface.yaml, so Manifold adds one for `go tool surface generate` to write the app's wiring from",
+		manifest, p.ID))
+	out.NextSteps = nextSteps(out, p, name, manifest, true)
 }
 
+// surfaceToolRe is go.mod's tool directive for Surface's generator.
+var surfaceToolRe = regexp.MustCompile(`(?m)^\s*(tool\s+)?github\.com/hollis-labs/surface/cmd/surface\s*$`)
+
 // nextSteps are the commands a person would run to create the app for real. They are text:
-// nothing here runs them.
-func nextSteps(out *Preview, p Preset, name, manifest string) []string {
+// nothing here runs them. manifest is the app's surface.yaml ("" for an app without one);
+// layered says it is Manifold's layer, so the person writes it and generates from it.
+func nextSteps(out *Preview, p Preset, name, manifest string, layered bool) []string {
 	if name == "" {
 		name = "app"
 	}
@@ -101,22 +111,33 @@ func nextSteps(out *Preview, p Preset, name, manifest string) []string {
 	steps = append(steps,
 		fmt.Sprintf("%s new %s %s --non-interactive --yes%s", folioCmd, p.ID, shellQuote(name), flags.String()),
 		"cd "+shellQuote(name)+" && git init",
-		"make setup   # npm install, the registry components (surface-ui add), go mod tidy",
 	)
-	commit := "git add -A && git commit -m 'Scaffold with folio " + p.ID + " at Surface v" + SurfaceVersion + "'"
-	if manifest == "" {
-		return append(steps, "make check", commit)
+	commit := "git commit -m 'Scaffold with folio " + p.ID + " at Surface v" + SurfaceVersion + "'"
+	switch {
+	case manifest == "":
+		return append(steps,
+			"make setup   # npm install, the registry components (surface-ui add)",
+			"make check",
+			"git add -A && "+commit,
+		)
+	case !layered:
+		steps = append(steps,
+			"make setup   # npm install, the registry components (surface-ui add), go mod tidy, go tool surface generate -f "+manifest)
+	default:
+		steps = append(steps,
+			fmt.Sprintf("mkdir -p cmd/%s   # then write %s as previewed", name, manifest),
+			"make setup   # npm install, the registry components (surface-ui add), go mod tidy",
+		)
+		if gomod, ok := out.File("go.mod"); ok && !surfaceToolRe.MatchString(gomod.Content) {
+			steps = append(steps, fmt.Sprintf("go get -tool github.com/hollis-labs/surface/cmd/surface@v%s", SurfaceVersion))
+		}
+		steps = append(steps, "go tool surface generate -f "+manifest)
 	}
-	steps = append(steps,
-		fmt.Sprintf("go get github.com/hollis-labs/substrate@%s   # exactly what Surface v%s requires", SubstrateVersion, SurfaceVersion),
-		fmt.Sprintf("go get -tool github.com/hollis-labs/surface/cmd/surface@v%s github.com/hollis-labs/substrate/cmd/substrate@%s", SurfaceVersion, SubstrateVersion),
-		fmt.Sprintf("mkdir -p cmd/%s   # then write %s as previewed", name, manifest),
-		"go tool surface generate -f "+manifest,
-		fmt.Sprintf("rm -r main.go webui   # cmd/%s/main.go and cmd/%s/webui replace them; point src/main.tsx at web/src/generated/%s.ts", name, name, name),
+	return append(steps,
+		"git add -A   # make check's generate-check fails on generated files git does not track",
 		"make check",
 		commit,
 	)
-	return steps
 }
 
 // defaultTitle is the presets' app_title for an empty title: repo_name with hyphens as spaces,
