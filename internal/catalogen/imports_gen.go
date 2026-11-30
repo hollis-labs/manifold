@@ -33,5 +33,5 @@ import (
 // manifests are read from source.
 var unimportable = map[string]string{
 	"github.com/hollis-labs/surface/modules/browser":  "needs modules go.mod does not require: github.com/tdewolff/parse/v2",
-	"github.com/hollis-labs/surface/modules/terminal": "missing go.sum entry for module providing package github.com/coder/websocket (imported by github.com/hollis-labs/surface/modules/terminal)",
+	"github.com/hollis-labs/surface/modules/terminal": "needs modules go.mod does not require: github.com/coder/websocket, github.com/creack/pty",
 }
