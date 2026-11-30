@@ -109,6 +109,7 @@ function ApplyBar({ plan, applying, onApply }: { plan: Plan; applying: boolean; 
     <div className="flex flex-wrap items-center gap-2">
       <Button
         size="sm"
+        variant={apply.allowed ? "default" : "outline"}
         onClick={onApply}
         disabled={!apply.allowed || applying}
         aria-busy={applying || undefined}

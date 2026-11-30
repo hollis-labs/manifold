@@ -44,6 +44,7 @@ type Service struct {
 
 	ctx    context.Context
 	cancel context.CancelFunc
+	bg     sync.WaitGroup // background builds, which Close waits for
 }
 
 // NewService returns a Service that builds with cfg.
@@ -97,8 +98,12 @@ func (s *Service) OnStart(fn func()) {
 	s.mu.Unlock()
 }
 
-// Close cancels a background build in progress.
-func (s *Service) Close() { s.cancel() }
+// Close cancels a background build in progress and waits for it to end, so nothing writes
+// the store after it returns.
+func (s *Service) Close() {
+	s.cancel()
+	s.bg.Wait()
+}
 
 // Peek is the last catalog (nil when there is none) and the cache's state. It never builds.
 func (s *Service) Peek() (*Catalog, State) {
@@ -129,7 +134,9 @@ func (s *Service) Revalidate(force bool) State {
 	st.Refreshing = true
 	gen := s.gen
 	s.mu.Unlock()
+	s.bg.Add(1)
 	go func() {
+		defer s.bg.Done()
 		ctx, cancel := context.WithTimeout(s.ctx, BuildTimeout)
 		defer cancel()
 		s.buildMu.Lock()

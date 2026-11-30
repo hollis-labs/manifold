@@ -146,9 +146,17 @@ func (m *Manager) apply(ctx context.Context, p Plan) (string, error) {
 		{"git", "checkout", "-q", "-b", branch, "FETCH_HEAD"},
 		{"git", "apply", "--index", "--binary", diff},
 		{"git", "commit", "-q", "-m", msg},
-		{"git", "push", "-q", "origin", "+HEAD:refs/heads/" + branch},
+		// Never a force push: a retry after a failed PR call finds the branch it pushed before
+		// and opens the pull request from it.
+		{"git", "push", "-q", "origin", "HEAD:refs/heads/" + branch},
 	} {
-		if res := runCmd(ctx, src, env, timeout, sec, c...); res.Err != nil {
+		res := runCmd(ctx, src, env, timeout, sec, c...)
+		if res.Err != nil && c[1] == "push" {
+			if ls := runCmd(ctx, src, env, timeout, sec, "git", "ls-remote", "--exit-code", "--heads", "origin", branch); ls.Err == nil {
+				continue
+			}
+		}
+		if res.Err != nil {
 			return fail(fmt.Errorf("apply: %s %s: %v: %s", c[0], c[1], res.Err, strings.TrimSpace(res.Output)))
 		}
 	}

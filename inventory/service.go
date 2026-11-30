@@ -51,6 +51,7 @@ type Service struct {
 
 	ctx    context.Context // background builds run on it; Close cancels it
 	cancel context.CancelFunc
+	bg     sync.WaitGroup // background builds, which Close waits for
 }
 
 // NewService returns a Service over cfg with the default TTL.
@@ -97,8 +98,12 @@ func (s *Service) OnStart(fn func()) {
 	s.mu.Unlock()
 }
 
-// Close cancels a background build in progress.
-func (s *Service) Close() { s.cancel() }
+// Close cancels a background build in progress and waits for it to end, so nothing writes
+// the store after it returns.
+func (s *Service) Close() {
+	s.cancel()
+	s.bg.Wait()
+}
 
 // Cached is the last inventory and when it was built, without building one.
 func (s *Service) Cached() (*Inventory, time.Time, bool) {
@@ -135,7 +140,9 @@ func (s *Service) Revalidate(force bool) State {
 	s.running++
 	st.Refreshing = true
 	s.mu.Unlock()
+	s.bg.Add(1)
 	go func() {
+		defer s.bg.Done()
 		ctx, cancel := context.WithTimeout(s.ctx, BuildTimeout)
 		defer cancel()
 		s.buildMu.Lock()

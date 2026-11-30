@@ -97,7 +97,7 @@ func TestManifest(t *testing.T) {
 		t.Errorf("app view: %+v", v)
 	}
 	for _, tool := range man.Tools {
-		if tool.Level != module.LevelRead {
+		if tool.Level != module.LevelRead && !strings.HasPrefix(tool.Name, "manifold_plan") {
 			t.Errorf("%s is %s: this slice only reads", tool.Name, tool.Level)
 		}
 		var schema map[string]any
@@ -105,7 +105,7 @@ func TestManifest(t *testing.T) {
 			t.Errorf("%s input schema: %v", tool.Name, err)
 		}
 	}
-	if len(man.Tools) != 2 || len(man.Commands) != 1 || man.Commands[0].ID != "manifold.open" {
+	if len(man.Tools) != 5 || len(man.Commands) != 1 || man.Commands[0].ID != "manifold.open" {
 		t.Errorf("tools %d commands %+v", len(man.Tools), man.Commands)
 	}
 }
@@ -263,6 +263,9 @@ func TestOpenCommand(t *testing.T) {
 	}
 	man := (&mod{}).Manifest()
 	for _, v := range man.Views {
+		if v.ID == "manifold.catalog" {
+			continue // the catalog is one object, not an app's
+		}
 		wc, err := v.Describe(context.Background(), h, module.Window{Args: map[string]any{"app": "basalisk"}})
 		if err != nil || wc.Ref != "manifold:basalisk" {
 			t.Errorf("%s describe: %+v %v", v.ID, wc, err)
