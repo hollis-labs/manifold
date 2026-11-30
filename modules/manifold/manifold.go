@@ -45,7 +45,7 @@ func (m *mod) Manifest() module.Manifest {
 	return module.Manifest{
 		ID: "manifold", Title: "Manifold", Version: "0.1.0",
 		About: "Every Manifold app across the orgs: its modules, its Surface and Substrate pins against the current line, CI, open pull requests and its running instances.",
-		Views: []module.View{
+		Views: append(append([]module.View{
 			{
 				ID: "manifold", Title: "Apps", Icon: "boxes", Width: 1100, Height: 680, Menu: true, Bare: true,
 				Render: module.Component("manifold/apps"),
@@ -67,7 +67,7 @@ func (m *mod) Manifest() module.Manifest {
 					return module.WindowContext{Kind: "data", Ref: "manifold:" + ref}, nil
 				},
 			},
-		},
+		}, catalogViews()...), planViews()...),
 		Commands: []module.Command{{
 			ID: "manifold.open", Title: "Manifold: open apps", Section: "Manifold", Keywords: "apps drift surface versions",
 			Run: func(ctx context.Context, h module.Host, args map[string]any) (any, error) {
@@ -80,7 +80,7 @@ func (m *mod) Manifest() module.Manifest {
 				})
 			},
 		}},
-		Tools: []module.Tool{
+		Tools: append(append([]module.Tool{
 			{
 				Name: "manifold_apps", Level: module.LevelRead,
 				Description: "List every Manifold app (a repository with a surface.yaml) across the hollis-labs, hollis-skunkworks and hollis-projects orgs: " +
@@ -132,7 +132,7 @@ func (m *mod) Manifest() module.Manifest {
 					return AppDetail{App: app, Line: inv.Line, GeneratedAt: inv.GeneratedAt}, nil
 				},
 			},
-		},
+		}, m.catalogTools()...), m.planTools()...),
 	}
 }
 
@@ -184,10 +184,14 @@ func (m *mod) Start(_ context.Context, h module.Host) error {
 	h.Handle("POST /refresh", http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusAccepted, m.svc.Revalidate(true))
 	}))
+	m.startCatalog(h)
+	m.startPlans(h)
 	return nil
 }
 
 func (m *mod) Stop(context.Context) error {
+	m.stopPlans()
+	m.stopCatalog()
 	if m.svc != nil {
 		m.svc.Close()
 	}
