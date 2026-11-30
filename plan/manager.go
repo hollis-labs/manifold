@@ -53,6 +53,11 @@ type Config struct {
 	Author string
 	// Orgs are the orgs whose read tokens the sandbox's git may use for private Go modules.
 	Orgs []string
+	// PrivateRepos are the private repositories ("owner/name") in those orgs, which Go must
+	// fetch directly with a token. Everything else comes through the public module proxy, which
+	// also serves versions of repositories since removed from GitHub. Nil: every repository in
+	// Orgs is treated as private.
+	PrivateRepos func() []string
 	// GitHubAPI is the REST base URL (default inventory.DefaultGitHubAPI).
 	GitHubAPI string
 	// GitURL is the clone URL of owner/name (default https://github.com/<repo>.git).

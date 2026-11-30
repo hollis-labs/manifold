@@ -150,8 +150,14 @@ func runPipeline(ctx context.Context, r *Run) error {
 // toolEnv is the tools' whole environment: no token, no inherited variable but PATH.
 func toolEnv(cfg Config, home, tmp, cache string) []string {
 	var private []string
-	for _, o := range cfg.Orgs {
-		private = append(private, "github.com/"+o)
+	if cfg.PrivateRepos != nil {
+		for _, r := range cfg.PrivateRepos() {
+			private = append(private, "github.com/"+r)
+		}
+	} else {
+		for _, o := range cfg.Orgs {
+			private = append(private, "github.com/"+o)
+		}
 	}
 	return []string{
 		"PATH=" + cfg.PATH,
