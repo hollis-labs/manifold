@@ -6,6 +6,8 @@ require github.com/hollis-labs/surface v0.27.3
 
 require (
 	github.com/hollis-labs/substrate v0.1.1-0.20261129211305-786189ce2e4c
+	github.com/hollis-labs/substrate/folio v0.0.0-20261129211305-786189ce2e4c
+	github.com/hollis-labs/surface/scaffolding v0.0.0-20261130060444-53c45ae08051
 	gopkg.in/yaml.v3 v3.0.1
 )
 
@@ -30,6 +32,7 @@ require (
 	github.com/google/jsonschema-go v0.4.3 // indirect
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/grpc-ecosystem/grpc-gateway/v2 v2.30.0 // indirect
+	github.com/hollis-labs/go-materialize v0.0.0-20260918203624-4190b433a343 // indirect
 	github.com/hollis-labs/libs/agent/agentdir v0.6.0 // indirect
 	github.com/hollis-labs/libs/agent/chat v0.2.0 // indirect
 	github.com/hollis-labs/libs/agent/core v0.5.0 // indirect
@@ -99,6 +102,7 @@ require (
 	go.uber.org/multierr v1.11.0 // indirect
 	go.yaml.in/yaml/v4 v4.0.0-rc.2 // indirect
 	golang.org/x/crypto v0.58.0 // indirect
+	golang.org/x/mod v0.42.0 // indirect
 	golang.org/x/net v0.62.0 // indirect
 	golang.org/x/oauth2 v0.36.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
