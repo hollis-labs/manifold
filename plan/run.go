@@ -42,7 +42,7 @@ const (
 // plannedSteps are the steps a plan will take, pending, so a view can show what is ahead.
 func plannedSteps(app inventory.App, changes []Change) []Step {
 	steps := []Step{
-		{Name: stepClone, Cmd: "git fetch --depth 1 origin " + app.HeadSHA, Status: StepPending},
+		{Name: stepClone, Cmd: "git fetch --depth 1 origin " + cloneRef(app), Status: StepPending},
 		{Name: stepEdit, Cmd: "edit " + app.Path, Status: StepPending},
 	}
 	if c, ok := lineChange(changes); ok {
@@ -257,10 +257,16 @@ func (s *sandbox) clone(ctx context.Context, app inventory.App) error {
 	if err := os.MkdirAll(s.src, 0o700); err != nil {
 		return err
 	}
+	// The plan starts from the default branch as it is now, not the commit the inventory
+	// cached (it can be minutes old): the base is read back from the checkout below.
+	ref := app.HeadSHA
+	if app.DefaultBranch != "" {
+		ref = "refs/heads/" + app.DefaultBranch
+	}
 	err := s.run(ctx, stepClone, ".",
 		[]string{"git", "init", "-q"},
 		[]string{"git", "remote", "add", "origin", url},
-		[]string{"git", "fetch", "-q", "--depth", "1", "--no-tags", "origin", app.HeadSHA},
+		[]string{"git", "fetch", "-q", "--depth", "1", "--no-tags", "origin", ref},
 		[]string{"git", "checkout", "-q", "--detach", "FETCH_HEAD"},
 	)
 	if err != nil && app.DefaultBranch != "" {
@@ -275,6 +281,11 @@ func (s *sandbox) clone(ctx context.Context, app inventory.App) error {
 			return fmt.Errorf("%w (%v)", err, s.tokenErr)
 		}
 		return err
+	}
+	if res := runCmd(ctx, s.src, s.env, s.timeout, s.r.sec, "git", "rev-parse", "HEAD"); res.Err == nil {
+		if sha := strings.TrimSpace(res.Output); len(sha) == 40 {
+			s.r.Update(func(p *Plan) { p.BaseSHA = sha })
+		}
 	}
 	// node_modules never enters the diff, whatever the repository ignores.
 	_ = os.WriteFile(filepath.Join(s.src, ".git", "info", "exclude"), []byte("node_modules/\n"), 0o600)
@@ -619,4 +630,13 @@ func capDiff(d []byte, max int) (string, bool) {
 		cut = cut[:i+1]
 	}
 	return string(cut), true
+}
+
+// cloneRef is what the clone fetches: the default branch's tip, or the cached head commit when
+// the branch is not known.
+func cloneRef(app inventory.App) string {
+	if app.DefaultBranch != "" {
+		return app.DefaultBranch
+	}
+	return app.HeadSHA
 }

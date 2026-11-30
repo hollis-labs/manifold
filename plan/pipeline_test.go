@@ -392,3 +392,38 @@ func TestRunCmdScrubs(t *testing.T) {
 		t.Errorf("timeout: %v after %s", res.Err, res.Took)
 	}
 }
+
+// A plan starts from the default branch as it is now, not the head the inventory cached.
+func TestPlanBasesOnLiveHead(t *testing.T) {
+	needUnix(t)
+	bare, cached := fakeRemote(t)
+	work := t.TempDir()
+	gitT(t, work, "clone", "-q", bare, ".")
+	if err := os.WriteFile(filepath.Join(work, "NEWER.md"), []byte("a commit after the inventory read\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	gitT(t, work, "add", "-A")
+	gitT(t, work, "commit", "-q", "-m", "newer")
+	gitT(t, work, "push", "-q", "origin", "main")
+	live := gitT(t, work, "rev-parse", "HEAD")
+
+	m := newManager(t, Config{
+		Dir:         t.TempDir(),
+		Resolve:     func(string) (inventory.App, inventory.Line, error) { return testApp(cached), testLine, nil },
+		Orgs:        []string{"acme"},
+		GitURL:      func(string) string { return "file://" + bare },
+		PATH:        fakeTools(t, filepath.Join(t.TempDir(), "env.log")) + ":/usr/bin:/bin",
+		StepTimeout: 30 * time.Second,
+	})
+	q, err := m.Submit("desk", []Change{{Kind: KindSetField, Field: "title", Value: "Desk (live head)"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := wait(t, m, q.ID)
+	if p.Status != StatusReady {
+		t.Fatalf("status %s: %s\n%+v", p.Status, p.Error, p.Steps)
+	}
+	if p.BaseSHA != live {
+		t.Errorf("base %s, want the branch's tip %s (cached %s)", p.BaseSHA, live, cached)
+	}
+}
