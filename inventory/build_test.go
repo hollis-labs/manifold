@@ -450,7 +450,11 @@ func TestServiceRevalidate(t *testing.T) {
 		}
 	}
 	gate <- struct{}{}
-	if st := waitIdle(t, s); st.Stale || st.Error != "" || builds.Load() != 1 || built.Load() != 1 {
+	st := waitIdle(t, s)
+	for i := 0; i < 200 && built.Load() != 1; i++ { // OnBuilt runs just after the state turns idle
+		time.Sleep(time.Millisecond)
+	}
+	if st.Stale || st.Error != "" || builds.Load() != 1 || built.Load() != 1 {
 		t.Fatalf("after the first build: %+v, %d builds", st, builds.Load())
 	}
 	first, _ := s.Peek()
@@ -488,6 +492,10 @@ func TestServiceRevalidate(t *testing.T) {
 		t.Errorf("a good build kept the error: %+v", st)
 	}
 
+	// OnBuilt runs just after the state turns idle: give the last callback a moment.
+	for i := 0; i < 200 && built.Load() != builds.Load(); i++ {
+		time.Sleep(time.Millisecond)
+	}
 	if started.Load() != builds.Load() || built.Load() != builds.Load() {
 		t.Errorf("callbacks: %d starts, %d ends, %d builds", started.Load(), built.Load(), builds.Load())
 	}
