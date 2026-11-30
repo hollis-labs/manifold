@@ -459,3 +459,28 @@ func TestHasGoGenerate(t *testing.T) {
 		t.Error("missed a directive on the first line")
 	}
 }
+
+// Only the private repositories go to GitHub directly; the rest come through the module proxy.
+func TestToolEnvPrivate(t *testing.T) {
+	get := func(env []string, key string) string {
+		for _, e := range env {
+			if strings.HasPrefix(e, key+"=") {
+				return strings.TrimPrefix(e, key+"=")
+			}
+		}
+		return "<unset>"
+	}
+	env := toolEnv(Config{Orgs: []string{"acme", "beta"}}, "/h", "/t", "/c")
+	if got := get(env, "GOPRIVATE"); got != "github.com/acme,github.com/beta" {
+		t.Errorf("orgs: GOPRIVATE=%s", got)
+	}
+	env = toolEnv(Config{Orgs: []string{"acme"}, PrivateRepos: func() []string { return []string{"acme/secret", "acme/app"} }}, "/h", "/t", "/c")
+	if got, nosum := get(env, "GOPRIVATE"), get(env, "GONOSUMDB"); got != "github.com/acme/secret,github.com/acme/app" || nosum != got {
+		t.Errorf("repos: GOPRIVATE=%s GONOSUMDB=%s", got, nosum)
+	}
+	for _, e := range env {
+		if strings.HasPrefix(e, "GOPROXY=") || strings.HasPrefix(e, "GONOPROXY=") {
+			t.Errorf("%s: the default proxy must apply", e)
+		}
+	}
+}

@@ -50,6 +50,7 @@ func (m *mod) plans() (*plan.Manager, error) {
 func (m *mod) startPlans(h module.Host) {
 	cfg := newPlanConfig(h)
 	cfg.Resolve = m.resolvePlanApp
+	cfg.PrivateRepos = m.privateRepos
 	cfg.OnChange = func(e plan.Event) { h.Events().Publish(PlanTopic, e) }
 	if pm, err := plan.NewManager(cfg); err != nil {
 		h.Log().Error("manifold: plans are not available", "err", err)
@@ -289,4 +290,27 @@ func planViews() []module.View {
 			return module.WindowContext{Kind: "data", Ref: "manifold:plans"}, nil
 		},
 	}}
+}
+
+// privateRepos are the private repositories the inventory last saw: the Go modules a plan must
+// fetch directly. Before the first inventory, every repository in the orgs counts as private.
+func (m *mod) privateRepos() []string {
+	if m.svc == nil {
+		return nil
+	}
+	inv, _ := m.svc.Peek()
+	if inv == nil {
+		out := make([]string, 0, len(inventory.DefaultOrgs))
+		for _, o := range inventory.DefaultOrgs {
+			out = append(out, o)
+		}
+		return out
+	}
+	var out []string
+	for _, r := range inv.Repos {
+		if r.Private {
+			out = append(out, r.Repo)
+		}
+	}
+	return out
 }
