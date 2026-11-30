@@ -1,7 +1,8 @@
 /**
  * The manifold module's views: Apps (every Manifold app, its pins against the current Surface
  * line, CI, pull requests and instances), App (one app in full), Catalog (what can go into an
- * app) and Plan (a change to an app, run on a copy; or the recent plans).
+ * app), Plan (a change to an app, run on a copy; or the recent plans) and New app (what a new
+ * app would start with, from a preset: a preview, nothing created).
  */
 import { Icon, type ModuleWeb, type ViewProps, WindowBreadcrumbs } from "@hollis-labs/surface-page/sdk"
 import { type MouseEvent, useEffect, useMemo } from "react"
@@ -29,6 +30,7 @@ import {
   refreshAction,
 } from "./detail"
 import { ciText, ciTone, instanceText, instanceTone, npmText, shortVersion } from "./format"
+import { NewAppView, newAppAction } from "./new"
 import { PlanView } from "./plan"
 import { findApp, useSnapshot } from "./store"
 import type { App, Inventory } from "./types"
@@ -280,6 +282,7 @@ function AppsView({ win, desk, api }: ViewProps) {
             ? `Every Manifold app in ${inv.orgs.join(", ")}, against Surface ${inv.line.surface || "?"}.`
             : "Every Manifold app across the orgs."
         }
+        primaryAction={newAppAction(desk)}
         actions={[refresh, catalogAction(desk), plansAction(desk)]}
       >
         {inv && (
@@ -397,5 +400,6 @@ export default {
     "manifold/app": AppView,
     "manifold/catalog": CatalogView,
     "manifold/plan": PlanView,
+    "manifold/new": NewAppView,
   },
 } satisfies ModuleWeb
