@@ -139,3 +139,120 @@ export interface Snapshot {
   inventory: Inventory | null
   state: CacheState
 }
+
+/** What can go into an app: the version line, Surface's modules and the presets (Go: catalog). */
+export interface CatalogView {
+  id: string
+  title: string
+  menu?: boolean
+  multi?: boolean
+}
+
+export type ToolLevel = "read" | "act" | "write" | (string & {})
+
+export interface CatalogModule {
+  id: string
+  title: string
+  about?: string
+  package: string
+  views: CatalogView[]
+  commands: { id: string; title: string }[]
+  tools: { name: string; level: ToolLevel; description: string }[]
+  settings: { key: string; title?: string }[]
+}
+
+export interface PresetInput {
+  name: string
+  type: string
+  required: boolean
+  default?: unknown
+  description?: string
+  enum?: string[]
+}
+
+export interface Preset {
+  id: string
+  version: string
+  description: string
+  source: "surface" | "folio"
+  repo: string
+  path: string
+  ref: string
+  layer_only: boolean
+  composes: string[]
+  inputs: PresetInput[]
+}
+
+export interface Catalog {
+  generated_at: string
+  line: Line
+  surface_modules: CatalogModule[]
+  presets: Preset[]
+  errors?: string[]
+}
+
+/** GET /catalog: the cached catalog (null before the first build) and the cache's state. */
+export interface CatalogSnapshot {
+  catalog: Catalog | null
+  state: CacheState
+}
+
+/** One change a plan makes to an app. */
+export type Change =
+  | { kind: "set_line"; surface?: string; substrate?: string }
+  | { kind: "add_module"; module: string }
+  | { kind: "remove_module"; module: string }
+  | { kind: "set_field"; field: "title" | "addr"; value: string }
+
+export type PlanStatus = "queued" | "running" | "ready" | "failed" | "applied"
+export type StepStatus = "pending" | "running" | "ok" | "failed" | "skipped"
+export type CheckStatus = "ok" | "failed" | "skipped"
+
+export interface PlanStep {
+  name: string
+  cmd: string
+  status: StepStatus
+  took_ms?: number
+  output_tail?: string
+}
+
+export interface PlanCheck {
+  name: string
+  status: CheckStatus
+  detail?: string
+}
+
+export interface PlanFile {
+  path: string
+  added: number
+  removed: number
+}
+
+/** A change to an app, run on a sandbox copy: its steps, checks and diff, and whether it may be applied. */
+export interface Plan {
+  id: string
+  app_key: string
+  app_id: string
+  repo: string
+  path: string
+  base_sha: string
+  changes: Change[]
+  status: PlanStatus
+  steps: PlanStep[]
+  checks: PlanCheck[]
+  files: PlanFile[]
+  /** Empty in GET /plans. */
+  diff: string
+  diff_truncated?: boolean
+  created_at: string
+  started_at?: string
+  finished_at?: string
+  error?: string
+  apply: { allowed: boolean; reason?: string; pr_url?: string; branch?: string }
+}
+
+/** The "manifold.plan" event's data. */
+export interface PlanEvent {
+  id: string
+  status: PlanStatus
+}

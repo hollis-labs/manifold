@@ -1,0 +1,51 @@
+folio_version: "0.1"
+id: surface-desk
+version: 0.1.0
+description: A Surface desk app with a starter module
+author: example
+license: MIT
+
+# A comment the parser ignores.
+composes:
+  - id: surface-ui
+    version: ">=0.1,<1.0"
+    source: local
+    path: ../surface-ui
+    vars:
+      kind: desk
+  - id: agent-dir
+    version: ">=0.1,<1.0"
+    source: local
+    path: ../agent-dir
+
+inputs:
+  - name: kind
+    type: enum
+    values: [desk]
+    default: desk
+  - name: repo_name
+    type: string
+    required: true
+    pattern: "^[a-z][a-z0-9-]*$"
+    description: Repository, binary and app name
+  - name: title
+    type: string
+    default: ""
+    description: How a person reads the app's name
+  - name: port
+    type: string
+    default: "8300"
+  - name: handler_http
+    type: bool
+    default: false
+    description: >-
+      Register an HTTP route.
+  - name: workers
+    type: int
+    default: 4
+
+computed:
+  module_path: "github.com/{{ .inputs.github_owner }}/{{ .inputs.repo_name }}"
+
+files:
+  source: ./files

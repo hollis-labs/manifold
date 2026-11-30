@@ -1,16 +1,30 @@
-/** One app in full: pins against the line, modules, deploy targets, CI and instances. */
+/** One app in full: pins against the line, modules, deploy targets, CI and instances; and the
+ * pieces every Manifold view shares (the line strip, loading and refresh states). */
 import { Icon, ObjectActionsMenu } from "@hollis-labs/surface-page/sdk"
 import type { ReactNode } from "react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
 import { Identifier } from "@/components/ui/identifier"
 import { Item, ItemContent, ItemDescription, ItemGroup, ItemTitle } from "@/components/ui/item"
 import { KeyValueStrip } from "@/components/ui/key-value-strip"
 import { SectionLabel } from "@/components/ui/section-label"
+import { Spinner } from "@/components/ui/spinner"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Text } from "@/components/ui/text"
-import { behindText, ciText, ciTone, driftTone, instanceText, instanceTone, shortSHA, shortVersion } from "./format"
-import type { App, Line } from "./types"
+import type { ViewAction } from "@/components/ui/view-toolbar"
+import {
+  ago,
+  behindText,
+  ciText,
+  ciTone,
+  driftTone,
+  instanceText,
+  instanceTone,
+  shortSHA,
+  shortVersion,
+} from "./format"
+import type { App, CacheState, Line } from "./types"
 
 /** "npm surface-page" for "npm @hollis-labs/surface-page (package.json)"; a package.json other than
  * the root one keeps its path. */
@@ -38,7 +52,7 @@ function PinFit({ version, exact, line }: { version: string; exact: boolean; lin
   )
 }
 
-function Section({ title, trailing, children }: { title: string; trailing?: ReactNode; children: ReactNode }) {
+export function Section({ title, trailing, children }: { title: string; trailing?: ReactNode; children: ReactNode }) {
   return (
     <section className="flex min-w-0 flex-col gap-2">
       <SectionLabel trailing={trailing}>{title}</SectionLabel>
@@ -287,4 +301,92 @@ export function AppDetailBody({ app, line }: { app: App; line: Line }) {
       )}
     </div>
   )
+}
+
+type StripItem = { id: string; label: ReactNode; value: ReactNode }
+
+/** The current version line, for a KeyValueStrip. */
+export function lineItems(line: Line, extra: StripItem[] = []): StripItem[] {
+  const npm = [...new Set(Object.values(line.npm ?? {}))].join(", ")
+  return [
+    { id: "surface", label: "Surface", value: <Identifier>{line.surface || "unknown"}</Identifier> },
+    {
+      id: "substrate",
+      label: "Substrate",
+      value: <Identifier title={line.substrate}>{shortVersion(line.substrate) || "unknown"}</Identifier>,
+    },
+    { id: "npm", label: "npm latest", value: <Identifier>{npm || "unknown"}</Identifier> },
+    ...extra,
+  ]
+}
+
+/** Before a cache has anything: the first read, or why it failed. */
+export function Loading({
+  error,
+  state,
+  onRetry,
+  reading = "Reading the orgs for the first time…",
+  failedTitle = "The inventory could not be read",
+}: {
+  error: string
+  state: CacheState | null
+  onRetry: () => void
+  reading?: string
+  failedTitle?: string
+}) {
+  const failed = error || (!state?.refreshing && state?.error)
+  if (!failed)
+    return (
+      <div className="flex flex-1 items-center justify-center gap-2 p-6">
+        <Spinner />
+        <Text tone="muted">{reading}</Text>
+      </div>
+    )
+  return (
+    <Empty>
+      <EmptyHeader>
+        <EmptyTitle>{failedTitle}</EmptyTitle>
+        <EmptyDescription>{failed}</EmptyDescription>
+      </EmptyHeader>
+      <EmptyContent>
+        <Button variant="outline" size="sm" onClick={onRetry}>
+          Try again
+        </Button>
+      </EmptyContent>
+    </Empty>
+  )
+}
+
+/** Over data already drawn: a refresh that failed, or a server that did not answer. */
+export function RefreshProblem({ error, state }: { error: string; state: CacheState | null }) {
+  const text = error
+    ? `Could not reach the server: ${error}`
+    : state?.error && !state.refreshing
+      ? `The last refresh failed, so this is the previous read: ${state.error}`
+      : ""
+  if (!text) return null
+  return (
+    <Text tone="muted" role="alert">
+      {text}
+    </Text>
+  )
+}
+
+/** "read 3m ago", and "refreshing" while the server reads again. */
+export function freshness(at: string, state: CacheState | null, kept: boolean): string[] {
+  const out = [`read ${ago(at)}`]
+  if (state?.refreshing) out.push("refreshing…")
+  else if (kept) out.push("checking for updates…")
+  return out
+}
+
+export function refreshAction(state: CacheState | null, refresh: () => void): ViewAction {
+  return {
+    id: "refresh",
+    label: state?.refreshing ? "Refreshing" : "Refresh",
+    icon: <Icon name="refresh-cw" size={14} />,
+    onSelect: refresh,
+    pending: state?.refreshing ?? false,
+    disabled: state?.refreshing ?? false,
+  }
 }

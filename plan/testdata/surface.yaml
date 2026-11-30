@@ -1,0 +1,15 @@
+# Desk: a test app. Everything in cmd/desk is generated from this file.
+#   go tool surface generate -f cmd/desk/surface.yaml
+app: desk
+title: Desk   # shown in the title bar
+
+# Where it listens.
+addr: "127.0.0.1:8300"
+
+modules:
+  # The app's own module.
+  - desk
+  - id: notes
+    import: github.com/hollis-labs/surface/modules/notes
+  - files # files on disk
+# The end.
