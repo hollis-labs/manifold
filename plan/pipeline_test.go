@@ -224,7 +224,7 @@ func TestPipelineAndApply(t *testing.T) {
 			t.Errorf("check %s: %s %s", c.Name, c.Status, c.Detail)
 		}
 	}
-	if len(p.Checks) != 4 {
+	if len(p.Checks) != 5 { // go build, go vet, go test, ui:verify, typecheck
 		t.Errorf("checks %+v", p.Checks)
 	}
 	files := map[string]FileStat{}
@@ -475,12 +475,23 @@ func TestToolEnvPrivate(t *testing.T) {
 		t.Errorf("orgs: GOPRIVATE=%s", got)
 	}
 	env = toolEnv(Config{Orgs: []string{"acme"}, PrivateRepos: func() []string { return []string{"acme/secret", "acme/app"} }}, "/h", "/t", "/c")
-	if got, nosum := get(env, "GOPRIVATE"), get(env, "GONOSUMDB"); got != "github.com/acme/secret,github.com/acme/app" || nosum != got {
+	if got, nosum := get(env, "GOPRIVATE"), get(env, "GONOSUMDB"); got != "github.com/acme/secret,github.com/acme/app" || nosum != "github.com/acme" {
 		t.Errorf("repos: GOPRIVATE=%s GONOSUMDB=%s", got, nosum)
 	}
 	for _, e := range env {
 		if strings.HasPrefix(e, "GOPROXY=") || strings.HasPrefix(e, "GONOPROXY=") {
 			t.Errorf("%s: the default proxy must apply", e)
 		}
+	}
+}
+
+func TestSurfaceSubmodules(t *testing.T) {
+	mod := []byte("module example.com/desk\n\nrequire github.com/hollis-labs/surface/extra v0.0.0-1\n\nrequire (\n\tgithub.com/hollis-labs/surface v0.27.3\n\tgithub.com/hollis-labs/surface/scaffolding v0.0.0-20261130060444-53c45ae08051\n\tgithub.com/hollis-labs/surfaceother v1.0.0\n\tgithub.com/hollis-labs/surface/scaffolding v0.0.0-20261130060444-53c45ae08051 // indirect\n)\n")
+	got := surfaceSubmodules(mod)
+	if strings.Join(got, ",") != "github.com/hollis-labs/surface/extra,github.com/hollis-labs/surface/scaffolding" {
+		t.Errorf("submodules: %v", got)
+	}
+	if got := surfaceSubmodules([]byte("module x\n\nrequire github.com/hollis-labs/surface v0.27.3\n")); len(got) != 0 {
+		t.Errorf("none expected: %v", got)
 	}
 }
