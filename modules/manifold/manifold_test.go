@@ -121,7 +121,7 @@ func TestManifest(t *testing.T) {
 			t.Errorf("%s input schema: %v", tool.Name, err)
 		}
 	}
-	if len(man.Tools) != 5 || len(man.Commands) != 1 || man.Commands[0].ID != "manifold.open" {
+	if len(man.Tools) != 6 || len(man.Commands) != 1 || man.Commands[0].ID != "manifold.open" {
 		t.Errorf("tools %d commands %+v", len(man.Tools), man.Commands)
 	}
 }
@@ -282,8 +282,8 @@ func TestOpenCommand(t *testing.T) {
 	}
 	man := (&mod{}).Manifest()
 	for _, v := range man.Views {
-		if v.ID == "manifold.catalog" {
-			continue // the catalog is one object, not an app's
+		if v.ID == "manifold.catalog" || v.ID == "manifold.new" {
+			continue // the catalog and a new app are not an existing app's
 		}
 		wc, err := v.Describe(context.Background(), h, module.Window{Args: map[string]any{"app": "basalisk"}})
 		if err != nil || wc.Ref != "manifold:basalisk" {
