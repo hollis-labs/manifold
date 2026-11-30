@@ -149,6 +149,12 @@ func runPipeline(ctx context.Context, r *Run) error {
 
 // toolEnv is the tools' whole environment: no token, no inherited variable but PATH.
 func toolEnv(cfg Config, home, tmp, cache string) []string {
+	// Our own orgs' modules are not checked against the public checksum database: new commits
+	// of them are not in it yet, and go.sum records their hashes either way.
+	var nosum []string
+	for _, o := range cfg.Orgs {
+		nosum = append(nosum, "github.com/"+o)
+	}
 	var private []string
 	if cfg.PrivateRepos != nil {
 		for _, r := range cfg.PrivateRepos() {
@@ -169,7 +175,7 @@ func toolEnv(cfg Config, home, tmp, cache string) []string {
 		"GOCACHE=" + filepath.Join(cache, "gobuild"),
 		"GOFLAGS=-mod=mod -modcacherw",
 		"GOPRIVATE=" + strings.Join(private, ","),
-		"GONOSUMDB=" + strings.Join(private, ","),
+		"GONOSUMDB=" + strings.Join(nosum, ","),
 		"npm_config_cache=" + filepath.Join(cache, "npm"),
 		"npm_config_update_notifier=false",
 		"npm_config_fund=false",
@@ -330,8 +336,30 @@ func (s *sandbox) steps(ctx context.Context) error {
 	if hasLine {
 		if app.Go != nil && app.Go.Surface == line.Surface {
 			s.skip(stepGetSurf, "go.mod already requires "+surfaceModule+" "+line.Surface)
-		} else if err := s.run(ctx, stepGetSurf, s.goDir, []string{"go", "get", surfaceModule + "@" + line.Surface}); err != nil {
-			return err
+		} else {
+			cmds := [][]string{{"go", "get", surfaceModule + "@" + line.Surface}}
+			// Surface's other modules (its preset pack, say) are untagged: they follow Surface to
+			// the commit its release tag names.
+			if subs := surfaceSubmodules(goMod); len(subs) > 0 {
+				sha, err := s.tagCommit(ctx, line.Surface)
+				if err != nil {
+					s.r.SetStep(s.stepIndex(stepGetSurf), func(st *Step) { st.Status, st.OutputTail = StepFailed, err.Error() })
+					return fmt.Errorf("%s: %w", stepGetSurf, err)
+				}
+				for _, sub := range subs {
+					// go get with a bare commit resolves to the parent module, which does not
+					// contain the nested one's packages: name the nested module's version.
+					v, err := s.moduleVersion(ctx, sub, sha)
+					if err != nil {
+						s.r.SetStep(s.stepIndex(stepGetSurf), func(st *Step) { st.Status, st.OutputTail = StepFailed, err.Error() })
+						return fmt.Errorf("%s: %w", stepGetSurf, err)
+					}
+					cmds = append(cmds, []string{"go", "get", sub + "@" + v})
+				}
+			}
+			if err := s.run(ctx, stepGetSurf, s.goDir, cmds...); err != nil {
+				return err
+			}
 		}
 		if line.Substrate != "" {
 			if app.Go != nil && app.Go.Substrate == line.Substrate {
@@ -569,6 +597,9 @@ func (s *sandbox) addCheck(c Check) {
 func (s *sandbox) checks(ctx context.Context) {
 	s.check(ctx, "go build", s.goDir, "go", "build", "./...")
 	s.check(ctx, "go vet", s.goDir, "go", "vet", "./...")
+	// The repository's own tests: what its CI runs first, so Apply does not open a PR that is
+	// known to fail (generated files out of date, versions compiled in).
+	s.check(ctx, "go test", s.goDir, "go", "test", "-count=1", "./...")
 
 	raw, err := os.ReadFile(filepath.Join(s.src, "package.json"))
 	if err != nil {
@@ -683,4 +714,53 @@ func cloneRef(app inventory.App) string {
 		return app.DefaultBranch
 	}
 	return app.HeadSHA
+}
+
+// surfaceSubmodules are the modules inside the Surface repository, other than Surface itself,
+// that go.mod requires (github.com/hollis-labs/surface/scaffolding, say).
+func surfaceSubmodules(goMod []byte) []string {
+	var out []string
+	seen := map[string]bool{}
+	for _, line := range strings.Split(string(goMod), "\n") {
+		f := strings.Fields(strings.TrimPrefix(strings.TrimSpace(line), "require "))
+		if len(f) < 2 || !strings.HasPrefix(f[0], surfaceModule+"/") || seen[f[0]] {
+			continue
+		}
+		seen[f[0]] = true
+		out = append(out, f[0])
+	}
+	return out
+}
+
+// tagCommit is the commit Surface's release tag names.
+func (s *sandbox) tagCommit(ctx context.Context, tag string) (string, error) {
+	url := s.r.m.cfg.GitURL(strings.TrimPrefix(surfaceModule, "github.com/"))
+	res := runCmd(ctx, s.src, s.env, s.timeout, s.r.sec, "git", "ls-remote", url, "refs/tags/"+tag, "refs/tags/"+tag+"^{}")
+	if res.Err != nil {
+		return "", fmt.Errorf("reading Surface's tag %s: %v: %s", tag, res.Err, strings.TrimSpace(res.Output))
+	}
+	sha := ""
+	for _, l := range strings.Split(res.Output, "\n") {
+		f := strings.Fields(l)
+		if len(f) != 2 {
+			continue
+		}
+		if strings.HasSuffix(f[1], "^{}") || sha == "" {
+			sha = f[0] // the peeled commit of an annotated tag wins
+		}
+	}
+	if len(sha) != 40 {
+		return "", fmt.Errorf("Surface has no tag %s", tag)
+	}
+	return sha, nil
+}
+
+// moduleVersion is the version Go gives module at commit (a pseudo-version for an untagged one).
+func (s *sandbox) moduleVersion(ctx context.Context, module, commit string) (string, error) {
+	res := runCmd(ctx, filepath.Join(s.src, s.goDir), s.env, s.timeout, s.r.sec, "go", "list", "-m", "-f", "{{.Version}}", module+"@"+commit)
+	v := strings.TrimSpace(res.Output)
+	if res.Err != nil || !strings.HasPrefix(v, "v") || strings.ContainsAny(v, " \n") {
+		return "", fmt.Errorf("resolving %s at %s: %v: %s", module, commit, res.Err, v)
+	}
+	return v, nil
 }

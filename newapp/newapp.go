@@ -17,6 +17,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime/debug"
 	"sort"
 	"strconv"
 	"strings"
@@ -30,19 +31,47 @@ import (
 	"github.com/hollis-labs/substrate/folio/service"
 )
 
-// The versions compiled in. A test checks them against go.mod.
-const (
-	// SurfaceVersion is the Surface release this binary is built on. Its preset pack (the
-	// module github.com/hollis-labs/surface/scaffolding at the commit tagged v0.27.3) is the
-	// one compiled in, so it is also the default surface_version of a new app.
+// The versions this binary is built with, read from its build info at start, so a version move
+// in go.mod needs no edit here. The values below are only what a binary without build info
+// reports.
+var (
+	// SurfaceVersion is the Surface release this binary is built on (no leading v). Its preset
+	// pack (github.com/hollis-labs/surface/scaffolding at the commit tagged with it) is the one
+	// compiled in, so it is also the default surface_version of a new app.
 	SurfaceVersion = "0.27.3"
 	// SurfacePackVersion is the scaffolding module's version: the commit tagged v<SurfaceVersion>.
 	SurfacePackVersion = "v0.0.0-20261130060444-53c45ae08051"
 	// FolioVersion is the github.com/hollis-labs/substrate/folio module that renders.
 	FolioVersion = "v0.0.0-20261129211305-786189ce2e4c"
-	// SubstrateVersion is the Substrate that Surface v<SurfaceVersion> requires.
+	// SubstrateVersion is the Substrate this binary is built with (what Surface requires).
 	SubstrateVersion = "v0.1.1-0.20261129211305-786189ce2e4c"
 )
+
+func init() {
+	bi, ok := debug.ReadBuildInfo()
+	if !ok {
+		return
+	}
+	for _, d := range bi.Deps {
+		v := d.Version
+		if d.Replace != nil {
+			v = d.Replace.Version
+		}
+		if v == "" || v == "(devel)" {
+			continue
+		}
+		switch d.Path {
+		case "github.com/hollis-labs/surface":
+			SurfaceVersion = strings.TrimPrefix(v, "v")
+		case "github.com/hollis-labs/surface/scaffolding":
+			SurfacePackVersion = v
+		case "github.com/hollis-labs/substrate/folio":
+			FolioVersion = v
+		case "github.com/hollis-labs/substrate":
+			SubstrateVersion = v
+		}
+	}
+}
 
 // Limits.
 const (
