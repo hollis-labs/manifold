@@ -116,3 +116,8 @@ require (
 	modernc.org/sqlite v1.60.1 // indirect
 	rsc.io/qr v0.2.0 // indirect
 )
+
+tool (
+	github.com/hollis-labs/substrate/cmd/substrate
+	github.com/hollis-labs/surface/cmd/surface
+)

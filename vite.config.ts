@@ -4,7 +4,8 @@ import { surfacePage } from "@hollis-labs/surface-page/vite"
 import tailwindcss from "@tailwindcss/vite"
 import { defineConfig } from "vite"
 
-// The server (manifold serve) embeds the built page from webui/dist. In development the page is
+// The server (manifold serve) embeds the built page from cmd/manifold/webui/dist (the directory
+// `surface generate` gives the app). In development the page is
 // served here with hot reload and talks to the running server.
 const api = process.env.MANIFOLD_API ?? "http://127.0.0.1:8196"
 
@@ -14,10 +15,10 @@ export default defineConfig({
     tailwindcss(),
     surfacePage(),
     {
-      // emptyOutDir removes webui/dist/.gitkeep, which the Go embed needs to compile before a build.
+      // emptyOutDir removes cmd/manifold/webui/dist/.gitkeep, which the Go embed needs to compile before a build.
       name: "keep-gitkeep",
       closeBundle() {
-        writeFileSync(resolve(import.meta.dirname, "webui/dist/.gitkeep"), "")
+        writeFileSync(resolve(import.meta.dirname, "cmd/manifold/webui/dist/.gitkeep"), "")
       },
     },
   ],
@@ -25,7 +26,7 @@ export default defineConfig({
   resolve: { alias: { "@": resolve(import.meta.dirname, "src") } },
   esbuild: { jsx: "automatic" },
   build: {
-    outDir: "webui/dist",
+    outDir: "cmd/manifold/webui/dist",
     emptyOutDir: true,
     chunkSizeWarningLimit: 4000,
     rollupOptions: {

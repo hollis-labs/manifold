@@ -1,8 +1,10 @@
 node_modules/
-dist/
+/dist/
+/bin/
 /manifold
-webui/dist/*
-!webui/dist/.gitkeep
+cmd/manifold/webui/dist/*
+!cmd/manifold/webui/dist/.gitkeep
 .DS_Store
 *.log
 src/generated/
+.data/

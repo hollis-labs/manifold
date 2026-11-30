@@ -2,7 +2,14 @@
   "$schema": "https://biomejs.dev/schemas/2.5.14/schema.json",
   "files": {
     "ignoreUnknown": true,
-    "includes": ["src/**", "vite.config.ts", "!src/components/ui", "!src/components/surface.css"]
+    "includes": [
+      "src/**",
+      "modules/**",
+      "vite.config.ts",
+      "!src/components/ui",
+      "!src/components/surface.css",
+      "!src/generated"
+    ]
   },
   "formatter": {
     "enabled": true,
@@ -36,7 +43,7 @@
   },
   "overrides": [
     {
-      "includes": ["src/**", "!src/components/ui"],
+      "includes": ["src/**", "modules/**", "!src/components/ui"],
       "linter": {
         "rules": {
           "correctness": {

@@ -13,6 +13,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0 # the public-hygiene scan reads the history
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -22,6 +24,9 @@ jobs:
           go-version-file: go.mod
       - name: npm ci (commit package-lock.json after `make setup`)
         run: npm ci
+      # cmd/manifold and web/src/generated are written from cmd/manifold/surface.yaml.
+      - name: generated files are current
+        run: make generate-check
       # Required: every installed component must match the Surface registry at the lock's ref.
       - name: surface-ui verify
         run: npx surface-ui verify
@@ -34,6 +39,8 @@ jobs:
       - name: go vet
         run: go vet ./...
       - name: go test
-        run: go test ./...
+        run: go test -race ./...
       - name: go build
-        run: go build -o manifold .
+        run: go build -o bin/manifold ./cmd/manifold
+      - name: public-hygiene scan
+        run: python3 scripts/scan-public --ref HEAD
