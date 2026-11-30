@@ -1,0 +1,6 @@
+# Desk: a test app.
+app: desk
+title: Desk
+
+modules:
+  - desk # its own
