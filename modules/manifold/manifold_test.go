@@ -66,12 +66,28 @@ func start(t *testing.T) (*moduletest.Host, *atomic.Int32, *mod) {
 	return h, &builds, m
 }
 
+func changedTopics(m *mod) int {
+	h, ok := m.h.(*moduletest.Host)
+	if !ok {
+		return 0
+	}
+	n := 0
+	for _, topic := range h.Bus.Topics() {
+		if topic == Changed {
+			n++
+		}
+	}
+	return n
+}
+
 // idle waits until no build runs.
 func idle(t *testing.T, m *mod) {
 	t.Helper()
 	deadline := time.Now().Add(5 * time.Second)
 	for {
-		if _, st := m.svc.Peek(); !st.Refreshing {
+		// Idle, and the build's end event published too (it follows the state by a moment):
+		// every build publishes a start and an end.
+		if _, st := m.svc.Peek(); !st.Refreshing && changedTopics(m)%2 == 0 {
 			return
 		}
 		if time.Now().After(deadline) {
