@@ -36,6 +36,15 @@ func (e *HTTPError) Error() string {
 	return fmt.Sprintf("GET %s: %d %s", e.URL, e.Status, e.Body)
 }
 
+// scrubbed is an error whose text has had every token taken out.
+type scrubbed struct {
+	msg string
+	err error
+}
+
+func (e *scrubbed) Error() string { return e.msg }
+func (e *scrubbed) Unwrap() error { return e.err }
+
 // statusOf is the HTTP status of err, or 0.
 func statusOf(err error) int {
 	var he *HTTPError
@@ -51,7 +60,7 @@ type client struct {
 	githubAPI   string
 	goProxy     string
 	npmRegistry string
-	token       string
+	auth        *orgAuth
 }
 
 func (c *client) get(ctx context.Context, rawURL string, header map[string]string) ([]byte, http.Header, error) {
@@ -65,7 +74,7 @@ func (c *client) get(ctx context.Context, rawURL string, header map[string]strin
 	}
 	resp, err := c.http.Do(req)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, &scrubbed{msg: scrub(err.Error(), c.auth.secrets()), err: err}
 	}
 	defer func() { _ = resp.Body.Close() }()
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxBody))
@@ -83,19 +92,24 @@ func (c *client) get(ctx context.Context, rawURL string, header map[string]strin
 		if len(msg) > 200 {
 			msg = msg[:200]
 		}
-		return nil, resp.Header, &HTTPError{URL: redactURL(rawURL), Status: resp.StatusCode, Body: msg}
+		return nil, resp.Header, &HTTPError{URL: redactURL(rawURL), Status: resp.StatusCode, Body: scrub(msg, c.auth.secrets())}
 	}
 	return body, resp.Header, nil
 }
 
-// gh is a GitHub REST call; path starts with "/".
-func (c *client) gh(ctx context.Context, path string, accept string) ([]byte, http.Header, error) {
+// gh is a GitHub REST call on behalf of org (the org listed, or the repository's owner): it
+// carries that org's token. Without one in token-directory mode the call is not made.
+func (c *client) gh(ctx context.Context, org, path string, accept string) ([]byte, http.Header, error) {
+	token, err := c.auth.token(org)
+	if err != nil {
+		return nil, nil, err
+	}
 	h := map[string]string{"X-GitHub-Api-Version": "2022-11-28", "Accept": "application/vnd.github+json"}
 	if accept != "" {
 		h["Accept"] = accept
 	}
-	if c.token != "" {
-		h["Authorization"] = "Bearer " + c.token
+	if token != "" {
+		h["Authorization"] = "Bearer " + token
 	}
 	u := path
 	if !strings.HasPrefix(path, "http://") && !strings.HasPrefix(path, "https://") {
@@ -104,8 +118,8 @@ func (c *client) gh(ctx context.Context, path string, accept string) ([]byte, ht
 	return c.get(ctx, u, h)
 }
 
-func (c *client) ghJSON(ctx context.Context, path string, v any) (http.Header, error) {
-	body, hdr, err := c.gh(ctx, path, "")
+func (c *client) ghJSON(ctx context.Context, org, path string, v any) (http.Header, error) {
+	body, hdr, err := c.gh(ctx, org, path, "")
 	if err != nil {
 		return hdr, err
 	}
@@ -118,10 +132,10 @@ func (c *client) ghJSON(ctx context.Context, path string, v any) (http.Header, e
 var nextLink = regexp.MustCompile(`<([^>]+)>;\s*rel="next"`)
 
 // ghPages follows Link: rel="next" from path, calling each with every page's body.
-func (c *client) ghPages(ctx context.Context, path string, each func([]byte) error) error {
+func (c *client) ghPages(ctx context.Context, org, path string, each func([]byte) error) error {
 	next := path
 	for page := 0; next != "" && page < 50; page++ {
-		body, hdr, err := c.gh(ctx, next, "")
+		body, hdr, err := c.gh(ctx, org, next, "")
 		if err != nil {
 			return err
 		}

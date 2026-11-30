@@ -8,6 +8,10 @@ import { defineConfig } from "vite"
 // `surface generate` gives the app). In development the page is
 // served here with hot reload and talks to the running server.
 const api = process.env.MANIFOLD_API ?? "http://127.0.0.1:8196"
+// Absolute, so the page lands where cmd/manifold/webui embeds it whatever the working directory
+// (a relative outDir once shipped a binary without its page). SURFACE_OUT overrides it, as the
+// fleet build sets it.
+const outDir = resolve(process.env.SURFACE_OUT ?? resolve(import.meta.dirname, "cmd/manifold/webui/dist"))
 
 export default defineConfig({
   // surfacePage(): the page package draws with this app's own components (@/components/ui/*).
@@ -18,7 +22,7 @@ export default defineConfig({
       // emptyOutDir removes cmd/manifold/webui/dist/.gitkeep, which the Go embed needs to compile before a build.
       name: "keep-gitkeep",
       closeBundle() {
-        writeFileSync(resolve(import.meta.dirname, "cmd/manifold/webui/dist/.gitkeep"), "")
+        writeFileSync(resolve(outDir, ".gitkeep"), "")
       },
     },
   ],
@@ -26,7 +30,7 @@ export default defineConfig({
   resolve: { alias: { "@": resolve(import.meta.dirname, "src") } },
   esbuild: { jsx: "automatic" },
   build: {
-    outDir: "cmd/manifold/webui/dist",
+    outDir,
     emptyOutDir: true,
     chunkSizeWarningLimit: 4000,
     rollupOptions: {

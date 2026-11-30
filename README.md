@@ -25,8 +25,29 @@ A Surface desk app on Surface v0.27.3: a Go server (`github.com/hollis-labs/surf
   The command `manifold.open` opens Apps, or one app with `{app: ...}`.
 - **CLI**: `manifold apps [--json]` and `manifold drift [--json]`.
 
-It only reads. GitHub is reached with `GITHUB_TOKEN`, else `gh auth token`; the current line comes from
-the Go proxy and npm. Results are kept in memory for five minutes; Refresh reads everything again.
+It only reads. The current line comes from the Go proxy and npm. Results are kept in memory for five
+minutes; Refresh reads everything again.
+
+### GitHub tokens
+
+| Setting | Tokens used |
+|---|---|
+| `MANIFOLD_GITHUB_TOKEN_DIR` set (how the service runs) | The token for org `X` is the trimmed content of `$MANIFOLD_GITHUB_TOKEN_DIR/X`, one file per org (`hollis-labs`, `hollis-skunkworks`, `hollis-projects`). Nothing else: never `GITHUB_TOKEN`, never `gh auth token` |
+| Not set (local development) | `GITHUB_TOKEN`, else what `gh auth token` prints, for every org; without either, unauthenticated (public repositories only) |
+
+With the directory set:
+
+- **Read on every build.** The files are read when an inventory is built (the first view, a refresh, or the
+  next request after the five-minute cache expires) and dropped when the build ends. A token is never kept
+  between builds, so a file replaced by renaming a new one into place is picked up on the next build.
+- **Fails closed per org.** A file that is missing, unreadable, empty or holds more than one token stops that
+  org: none of its calls are made, and the notes under Apps say which file and why (the content is never
+  shown). The other orgs are still read. With no usable token at all, the inventory is an error.
+- **Scopes.** Listing and reading repositories needs contents and metadata read; the CI column needs actions
+  read and the PR count pull requests read. Without them those columns show the error instead.
+
+Tokens are never logged or printed: any token text is replaced with `[redacted]` in every error the
+inventory carries.
 
 Running instances are optional: list them in `~/.config/manifold/instances.yaml` (or a file named by
 `MANIFOLD_INSTANCES`) as in `instances.example.yaml`. Each is asked for `/api/version` with a 5 s timeout.
@@ -54,6 +75,22 @@ npm run dev   # the page with hot reload against that server
 ```
 
 The agent panel says what it needs when no model is configured; `docs/agent.md` in the Surface repository covers it.
+
+## Fleet build and deploy
+
+- **`.github/workflows/build.yml`** builds `manifold` with the page embedded, using Substrate's
+  `go-app-build` at the same pinned commit as Basalisk. It runs on the build runner, on a push to `main` or
+  by hand, and never on a pull request: this repository is public.
+  - The page is built to the absolute path `$PWD/cmd/manifold/webui/dist` (`SURFACE_OUT`), where the binary
+    embeds it.
+  - The workflow artifact carries `deploy.yaml`.
+- **`deploy.yaml`** (fleet-deploy/v1) has one target, `linux-manifold`:
+  - installs under `~/.local/share/fleet/releases/manifold`, linked as `~/.local/bin/manifold`;
+  - restarts through the Cerberus resource `manifold`;
+  - checks `http://127.0.0.1:8196/healthz`.
+  - There's no preflight: the module keeps no data.
+- **Deploy:** `fleet-install deploy manifold --run <build run id> --repo hollis-labs/manifold --target linux-manifold`.
+- **Check the page itself**, not only `/healthz`: a binary built without its page still answers health checks.
 
 ## Layout
 
