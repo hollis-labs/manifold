@@ -1,0 +1,114 @@
+folio_version: "0.1"
+generated_at: 2026-11-30T06:23:23.556301731Z
+generator: folio/0.1.0
+presets:
+  - id: surface-ui
+    version: 0.1.0
+    source: bundled
+    resolved_path: bundled:presets/surface-ui
+  - id: agent-dir
+    version: 0.1.0
+    source: bundled
+    resolved_path: bundled:presets/agent-dir
+  - id: surface-desk
+    version: 0.1.0
+    source: bundled
+    resolved_path: bundled:presets/surface-desk
+inputs:
+  github_owner: hollis-labs
+  kind: desk
+  port: "8196"
+  repo_name: manifold
+  surface_version: 0.27.3
+  title: Manifold
+computed:
+  app_title: Manifold
+  env_prefix: MANIFOLD
+  module_path: github.com/hollis-labs/manifold
+  surface_ref: v0.27.3
+files:
+  .github/workflows/ci.yml:
+    preset: surface-ui
+    digest_at_gen: sha256:a0aaa505b772a84f3ea5abec54879894f3c8d4123db827ff6879a2d98f1d0edf
+  .gitignore:
+    preset: surface-ui
+    digest_at_gen: sha256:85665c8baa542e899bebc0dae63d36f6089c8203bf4edf1f1cc9efd23acff3d7
+  AGENTS.md:
+    preset: surface-ui
+    digest_at_gen: sha256:462ffab6152c88effb8427ae0a6632644490d38f14d2b959c1db842fa9ab1eb1
+  Makefile:
+    preset: surface-ui
+    digest_at_gen: sha256:b54805a76f0584ac84e0a4e5cc2055a4104afedc4fe58ae1b862402e0487499a
+  README.md:
+    preset: surface-ui
+    digest_at_gen: sha256:f0cda4f1ed80049d32399c2f059115d984322eca144abe0cc876c388b99877a0
+  agents/README.md:
+    preset: agent-dir
+    digest_at_gen: sha256:a9095bc866e1b4ea384cf886899f3ee3ea08e8f2b8e194c2610365301ddf36f7
+  agents/assistant/agent.md:
+    preset: agent-dir
+    digest_at_gen: sha256:852b59292ac3fda2bf2d014b9e26841b9ba057eaa1724dff38f88d49ac7a69cb
+  agents/assistant/host.yaml:
+    preset: agent-dir
+    digest_at_gen: sha256:3124ed6ab27f05dc31996de2507a819e117d726b303578c5f436a9ac4e6f8613
+  biome.json:
+    preset: surface-ui
+    digest_at_gen: sha256:1878146b1bfddb381d6f953e6b26116ddbe709a264de7c4047398e6ec6a3dd02
+  go.mod:
+    preset: surface-desk
+    digest_at_gen: sha256:c280dd6c2e5b3f8d7d9674c6e88bcde003a2b63e8cafde7c0b160dcfd4471f0a
+  index.html:
+    preset: surface-ui
+    digest_at_gen: sha256:76ad1b88c4a0e47ff6f1978fa4c9c779137ce596ecc1f57c8a152da6c6b94d58
+  internal/agentdir/agentdir.go:
+    preset: agent-dir
+    digest_at_gen: sha256:ea7c82fc7c9c3b0ae37e41295814b7d066e7c82f88de1723059b9969adf84ba3
+  internal/agentdir/agentdir_test.go:
+    preset: agent-dir
+    digest_at_gen: sha256:163313784ef82779c469662c89aaab11a710627dbd4390dc477b65d603fc5160
+  main.go:
+    preset: surface-desk
+    digest_at_gen: sha256:4c3e69165aafc80995ff859d2449a733af8f231cbd0f1ad9b1113ded18e6db04
+  modules/start/start.go:
+    preset: surface-desk
+    digest_at_gen: sha256:3f5d67b0e1d98e883b93f2bfc9b1f688e8e859689a196cb56ff2923f7e127a30
+  modules/start/start_test.go:
+    preset: surface-desk
+    digest_at_gen: sha256:16955508f5df7643862399d27006256b3a9e697a144a55174d41da1fdf39ec8a
+  package.json:
+    preset: surface-ui
+    digest_at_gen: sha256:1a136fa4119989d5397fa15b3f9aa09c9782ce0945333a684416cc8701ae5c82
+  src/index.css:
+    preset: surface-ui
+    digest_at_gen: sha256:8f6167411fd45fe88a0fe6cd2477d8b3660043a4b399490f1a73748bfd0a5af8
+  src/main.tsx:
+    preset: surface-desk
+    digest_at_gen: sha256:b9ead5899fd241f12a9771c3a74f18c4092d434bf4f21f3ffdde5a0f3235bbcd
+  src/modules/start.tsx:
+    preset: surface-desk
+    digest_at_gen: sha256:8e37b59aea80ddf5fb482ce7ac945606163fb8004dfcf9e4413fdb0ec833dd55
+  tsconfig.json:
+    preset: surface-ui
+    digest_at_gen: sha256:dd268ad77d1c81b3c806cbb638898df88ee0a5f7702e19ee64f945e6258d9267
+  ui.lock.json:
+    preset: surface-ui
+    digest_at_gen: sha256:e228f1aab84db105ec5dbb3c9c6597f3a0a51a87b42415a890fafb499ba1ef55
+  vite.config.ts:
+    preset: surface-ui
+    digest_at_gen: sha256:80effd3b910ff133e2870f84288cbc3b040b71f8928835bd6f34ed27841d0fd8
+  webui/dist/.gitkeep:
+    preset: surface-desk
+    digest_at_gen: sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+  webui/embed.go:
+    preset: surface-desk
+    digest_at_gen: sha256:73805300dcc64dbff33864854c1090b174421f1772f2749550f40bc52cb6d50f
+sync_history:
+  - at: 2026-11-30T06:23:23.556301731Z
+    operation: init
+    presets:
+      - id: surface-ui
+        version: 0.1.0
+      - id: agent-dir
+        version: 0.1.0
+      - id: surface-desk
+        version: 0.1.0

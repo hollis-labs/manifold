@@ -1,0 +1,40 @@
+import { writeFileSync } from "node:fs"
+import { resolve } from "node:path"
+import { surfacePage } from "@hollis-labs/surface-page/vite"
+import tailwindcss from "@tailwindcss/vite"
+import { defineConfig } from "vite"
+
+// The server (manifold serve) embeds the built page from webui/dist. In development the page is
+// served here with hot reload and talks to the running server.
+const api = process.env.MANIFOLD_API ?? "http://127.0.0.1:8196"
+
+export default defineConfig({
+  // surfacePage(): the page package draws with this app's own components (@/components/ui/*).
+  plugins: [
+    tailwindcss(),
+    surfacePage(),
+    {
+      // emptyOutDir removes webui/dist/.gitkeep, which the Go embed needs to compile before a build.
+      name: "keep-gitkeep",
+      closeBundle() {
+        writeFileSync(resolve(import.meta.dirname, "webui/dist/.gitkeep"), "")
+      },
+    },
+  ],
+  // Components import each other, and the page imports them, as @/components/ui/<name>.
+  resolve: { alias: { "@": resolve(import.meta.dirname, "src") } },
+  esbuild: { jsx: "automatic" },
+  build: {
+    outDir: "webui/dist",
+    emptyOutDir: true,
+    chunkSizeWarningLimit: 4000,
+    rollupOptions: {
+      // Base UI and the components mark their modules "use client", which means nothing to a page that
+      // only runs in the browser; dropping the directive is what produces both warnings.
+      onwarn(warning, warn) {
+        if (warning.code !== "MODULE_LEVEL_DIRECTIVE" && warning.code !== "SOURCEMAP_ERROR") warn(warning)
+      },
+    },
+  },
+  server: { proxy: { "/api": api, "/mcp": api } },
+})
