@@ -1,0 +1,10 @@
+node_modules/
+/dist/
+/bin/
+/manifold
+cmd/manifold/webui/dist/*
+!cmd/manifold/webui/dist/.gitkeep
+.DS_Store
+*.log
+src/generated/
+.data/

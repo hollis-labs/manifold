@@ -1,0 +1,12 @@
+# fleet-install descriptor (fixture).
+schema: fleet-deploy/v1
+app: desk
+repo: example/desk
+artifact: {name: "desk-{sha12}", tarball: "desk_{version}_{os}_{arch}.tar.gz", sums: SHA256SUMS}
+targets:
+  - id: linux-desk
+    when: {os: linux, arch: amd64}
+    binary: desk
+    health: {url: "http://127.0.0.1:8300/healthz", expect_status: [200], timeout: 60s}
+  - id: linux-desk-systemd
+    binary: desk

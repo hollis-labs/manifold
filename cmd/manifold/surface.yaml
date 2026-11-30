@@ -1,0 +1,9 @@
+# Manifold, the App Manager: a Surface desk app with one module of its own (modules/manifold).
+# Everything else in cmd/manifold is generated from this file:
+#   go tool surface generate -f cmd/manifold/surface.yaml   (make generate)
+# It also writes web/src/generated/manifold.ts, the page's module list, which src/main.tsx imports.
+app: manifold
+title: Manifold
+addr: 127.0.0.1:8196
+modules:
+  - manifold
