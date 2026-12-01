@@ -170,6 +170,7 @@ func newFakeWeb(t *testing.T) *fakeWeb {
 	// Instances.
 	f.add("http://127.0.0.1:8300/api/version", fakeResp{body: strings.Replace(read("version.json"), "858d8c0c48a6d53c9aeb9004cd530289a47fa50e", deskSHA, 1)})
 	f.add("http://127.0.0.1:8301/api/version", fakeResp{status: 401, body: `{"code":"unauthorized"}`})
+	f.add("http://127.0.0.1:8301/surface-build.json", fakeResp{status: 404, body: `not found`}) // no public build file: stays "unauthorized"
 	f.add("http://127.0.0.1:8302/api/version", fakeResp{err: errors.New("connection refused")})
 	return f
 }
@@ -569,5 +570,25 @@ func TestProbeInstanceKeyFile(t *testing.T) {
 		if strings.Contains(in.Error, key) {
 			t.Errorf("%s: the key leaked into an error", in.Name)
 		}
+	}
+}
+
+// An instance with sign-in on and no key file is read from its public build file.
+func TestProbeSignedInFallsBackToBuildFile(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/version":
+			w.WriteHeader(http.StatusUnauthorized)
+		case "/surface-build.json":
+			_, _ = w.Write([]byte(`{"surface_version":"0.28.4","theme_sha256":"abc"}`))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer srv.Close()
+	got := probeInstances(context.Background(), srv.Client(), []InstanceConfig{{App: "a", Name: "x", URL: srv.URL}}, 2*time.Second, time.Now)
+	in := got[0]
+	if in.Status != "signed-in" || in.Version == nil || in.Version.SurfaceWebVersion != "0.28.4" || in.Version.ThemeSHA256 != "abc" || in.Version.AppRevision != "" {
+		t.Errorf("fallback: %+v %+v", in, in.Version)
 	}
 }

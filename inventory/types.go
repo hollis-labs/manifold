@@ -200,7 +200,7 @@ type Instance struct {
 	Name string `json:"name"`
 	URL  string `json:"url"`
 	// Status is "ok", "unauthorized" (it answers, but wants a sign-in), "error" (it answered
-	// with something else) or "unreachable".
+	// with something else) or "unreachable"; "signed-in" when sign-in is on and only the public build file answered.
 	Status     string         `json:"status"`
 	HTTPStatus int            `json:"http_status,omitempty"`
 	Error      string         `json:"error,omitempty"`
