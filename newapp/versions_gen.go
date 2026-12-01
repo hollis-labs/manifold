@@ -4,8 +4,8 @@ package newapp
 
 // The versions go.mod requires.
 const (
-	FolioVersion       = "v0.0.0-20261129211305-786189ce2e4c"    // github.com/hollis-labs/substrate/folio
-	SubstrateVersion   = "v0.1.1-0.20261130200758-147f32dc0b5f"  // github.com/hollis-labs/substrate
-	SurfaceModVersion  = "v0.28.3-0.20261201062633-f22681cfc657" // github.com/hollis-labs/surface
-	SurfacePackVersion = "v0.0.0-20261201033928-0ceb8e2e63fd"    // github.com/hollis-labs/surface/scaffolding
+	FolioVersion       = "v0.0.0-20261129211305-786189ce2e4c"   // github.com/hollis-labs/substrate/folio
+	SubstrateVersion   = "v0.1.1-0.20261130200758-147f32dc0b5f" // github.com/hollis-labs/substrate
+	SurfaceModVersion  = "v0.28.5"                              // github.com/hollis-labs/surface
+	SurfacePackVersion = "v0.0.0-20261201144731-8246b94db04c"   // github.com/hollis-labs/surface/scaffolding
 )

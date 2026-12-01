@@ -1,6 +1,6 @@
 {
   "registry": "https://raw.githubusercontent.com/hollis-labs/surface/{ref}/registry/r/{name}.json",
-  "ref": "v0.28.1",
+  "ref": "v0.28.5",
   "uiDir": "src/components/ui",
   "items": {
     "alert-dialog": {
