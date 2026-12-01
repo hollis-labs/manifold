@@ -56,12 +56,15 @@ export function instanceTone(i: Instance): BadgeTone {
       return i.at_head === false || i.version?.app_modified ? "warning" : "success"
     case "unauthorized":
       return "attention"
+    case "signed-in":
+      return "neutral"
     default:
       return "destructive"
   }
 }
 
 export function instanceText(i: Instance): string {
+  if (i.status === "signed-in") return "sign-in on"
   if (i.status !== "ok") return i.status
   if (i.at_head === true) return "at head"
   if (i.at_head === false) return "not at head"

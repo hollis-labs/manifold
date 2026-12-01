@@ -72,7 +72,7 @@ export interface Instance {
   app: string
   name: string
   url: string
-  status: "ok" | "unauthorized" | "error" | "unreachable"
+  status: "ok" | "signed-in" | "unauthorized" | "error" | "unreachable"
   http_status?: number
   error?: string
   version?: VersionReport
