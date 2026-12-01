@@ -2,6 +2,7 @@
   "name": "desk",
   "private": true,
   "scripts": {
+    "build": "vite build",
     "ui:verify": "surface-ui verify",
     "typecheck": "tsc --noEmit"
   },

@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -562,7 +563,29 @@ func (s *sandbox) uiSync(ctx context.Context, lockPath string, moved bool, ref s
 		s.skip(stepUISync, "the installed surface-ui has no sync command; "+lockPath+"'s ref was set to "+ref+" in place")
 		return nil
 	}
-	return s.run(ctx, stepUISync, dir, []string{"npx", "--no-install", "surface-ui", "sync"})
+	cmds := [][]string{{"npx", "--no-install", "surface-ui", "sync"}}
+	// sync only reinstalls locked items. The page package advertises the items its bundles
+	// need (including the gallery); let surface-ui read that metadata and resolve dependencies.
+	// Older packages without metadata retain their existing sync behavior.
+	page := filepath.Join(s.src, filepath.FromSlash(dir), "node_modules", "@hollis-labs", "surface-page", "package.json")
+	raw, err := os.ReadFile(page)
+	if err == nil {
+		var pkg struct {
+			Surface struct {
+				RegistryItems string `json:"registryItems"`
+			} `json:"surface"`
+		}
+		err = json.Unmarshal(raw, &pkg)
+		if err == nil && pkg.Surface.RegistryItems != "" {
+			cmds = append(cmds, []string{"npx", "--no-install", "surface-ui", "add", "--for", "@hollis-labs/surface-page"})
+		}
+	}
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		err = fmt.Errorf("read installed surface-page registry metadata: %w", err)
+		s.r.SetStep(s.stepIndex(stepUISync), func(st *Step) { st.Status, st.OutputTail = StepFailed, s.r.sec.scrub(err.Error()) })
+		return err
+	}
+	return s.run(ctx, stepUISync, dir, cmds...)
 }
 
 func hasWord(text, word string) bool {
@@ -605,6 +628,7 @@ func (s *sandbox) checks(ctx context.Context) {
 	if err != nil {
 		s.addCheck(Check{Name: "ui:verify", Status: StepSkipped, Detail: "no package.json at the repository root"})
 		s.addCheck(Check{Name: "typecheck", Status: StepSkipped, Detail: "no package.json at the repository root"})
+		s.addCheck(Check{Name: "web build", Status: StepSkipped, Detail: "no package.json at the repository root"})
 		return
 	}
 	sc := scripts(raw)
@@ -613,6 +637,7 @@ func (s *sandbox) checks(ctx context.Context) {
 		detail := "npm ci --ignore-scripts: " + ci.Err.Error() + "\n" + tail(ci.Output, 2<<10, false)
 		s.addCheck(Check{Name: "ui:verify", Status: StepFailed, Detail: detail})
 		s.addCheck(Check{Name: "typecheck", Status: StepSkipped, Detail: "npm ci failed"})
+		s.addCheck(Check{Name: "web build", Status: StepSkipped, Detail: "npm ci failed"})
 		return
 	}
 	if _, ok := sc["ui:verify"]; ok {
@@ -624,6 +649,13 @@ func (s *sandbox) checks(ctx context.Context) {
 		s.check(ctx, "typecheck", ".", "npx", "--no-install", "tsc", "--noEmit")
 	} else {
 		s.addCheck(Check{Name: "typecheck", Status: StepSkipped, Detail: "package.json has no typecheck script"})
+	}
+	// Typechecking does not bundle the page: run the app's production build, including its
+	// prebuild/postbuild hooks, so missing imports and other bundler failures block Apply.
+	if _, ok := sc["build"]; ok {
+		s.check(ctx, "web build", ".", "npm", "run", "build")
+	} else {
+		s.addCheck(Check{Name: "web build", Status: StepSkipped, Detail: "package.json has no build script"})
 	}
 }
 
