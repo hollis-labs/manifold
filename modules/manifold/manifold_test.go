@@ -39,11 +39,20 @@ func testInventory() *inventory.Inventory {
 				CI:      &inventory.CIRun{Status: "completed", Conclusion: "success"}, OpenPRs: &prs,
 				Instances: []inventory.Instance{{App: "desk", Name: "local", Status: "ok", AtHead: &at,
 					Version: &inventory.VersionReport{SurfaceGoVersion: "v0.27.1"}, Matched: true}},
+				Shape: &inventory.Shape{Status: inventory.ShapeError, Findings: []inventory.Finding{
+					{ID: "pins.exact", Severity: "error", Message: "pins disagree"},
+					{ID: "pins.exact", Severity: "error", Message: "a range"},
+					{ID: "manifest.file", Severity: "warn", Message: "move to manifold.yaml"},
+				}},
 			},
 			{ID: "demo", Key: "hollis-labs/surface:examples/demo/surface.yaml", Kind: inventory.KindFrameworkExample, Repo: "hollis-labs/surface",
 				Drift: inventory.Drift{Status: inventory.DriftUnknown}},
 		},
-		Instances: []inventory.Instance{{App: "nowhere", Name: "x", Status: "unreachable"}},
+		Instances: []inventory.Instance{
+			{App: "nowhere", Name: "x", Status: "unreachable"},
+			{App: "stray", Name: "stray", Status: "ok", Source: inventory.SourceCerberus, NoManifest: true, UnmanagedRepo: "acme/stray"},
+		},
+		Unmanaged: []inventory.Unmanaged{{Repo: "acme/stray", Reasons: []string{"go.mod requires github.com/hollis-labs/surface v0.28.1, and main.go (package main) imports github.com/hollis-labs/surface/app"}}},
 	}
 }
 
@@ -140,8 +149,14 @@ func TestTools(t *testing.T) {
 	if row.Go != "v0.27.1" || row.NPM != "0.27.1" || row.Lock != "v0.27.1" || row.Behind != "2 patches (2 releases)" || row.CI != "success" || len(row.Instances) != 1 {
 		t.Errorf("row: %+v", row)
 	}
-	if len(s.Unmatched) != 1 || len(s.Ignored) != 1 {
+	if len(s.Unmatched) != 2 || len(s.Ignored) != 1 || !s.Unmatched[1].NoManifest || s.Unmatched[1].UnmanagedRepo != "acme/stray" || s.Unmatched[1].Source != "cerberus" {
 		t.Errorf("unmatched %+v ignored %+v", s.Unmatched, s.Ignored)
+	}
+	if row.Shape != "error" || strings.Join(row.ShapeFindings, ",") != "error pins.exact,warn manifest.file" || s.ShapeCounts["error"] != 1 || s.Apps[1].Shape != "" {
+		t.Errorf("shape: %+v %v", row, s.ShapeCounts)
+	}
+	if len(s.Unmanaged) != 1 || s.Unmanaged[0].Repo != "acme/stray" || !strings.Contains(s.Unmanaged[0].Reasons[0], "surface/app") {
+		t.Errorf("unmanaged: %+v", s.Unmanaged)
 	}
 	if _, err := h.Tool("manifold_apps", `{"refresh":false}`); err != nil || builds.Load() != 1 {
 		t.Errorf("the cache was not used: %d builds, %v", builds.Load(), err)

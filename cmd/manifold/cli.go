@@ -12,23 +12,33 @@ import (
 	"text/tabwriter"
 	"time"
 
+	"github.com/hollis-labs/manifold/conformance"
 	"github.com/hollis-labs/manifold/inventory"
 	"github.com/hollis-labs/manifold/manifest"
 	"github.com/hollis-labs/manifold/modules/manifold"
 )
 
-// `manifold apps`, `manifold drift` and `manifold generate` run before the Surface app starts:
+// `manifold apps`, `manifold drift`, `manifold generate` and `manifold check` run before the
+// Surface app starts:
 // main.go is generated and Surface's app.Main has no hook for an app's own commands, so they
 // are taken here (as hollis-labs/exo takes `exo hub`). Every other argument goes on to the app.
 func init() {
-	if len(os.Args) < 2 || (os.Args[1] != "apps" && os.Args[1] != "drift" && os.Args[1] != "generate") {
+	if len(os.Args) < 2 {
+		return
+	}
+	switch os.Args[1] {
+	case "apps", "drift", "generate", "check":
+	default:
 		return
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	var code int
-	if os.Args[1] == "generate" {
+	switch os.Args[1] {
+	case "generate":
 		code = runGenerate(ctx, os.Args[2:], os.Stdout, os.Stderr, manifest.Options{})
-	} else {
+	case "check":
+		code = runCheck(ctx, os.Args[2:], os.Stdout, os.Stderr, conformance.Options{})
+	default:
 		code = runCLI(ctx, os.Args[1], os.Args[2:], os.Stdout, os.Stderr, inventory.Build)
 	}
 	stop()
@@ -51,7 +61,7 @@ func runCLI(ctx context.Context, cmd string, args []string, stdout, stderr io.Wr
 	}
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Minute)
 	defer cancel()
-	inv, err := build(ctx, inventory.Config{InstancesFile: *instances})
+	inv, err := build(ctx, inventory.Config{InstancesFile: *instances, Shape: conformance.InventoryShape(conformance.Options{})})
 	if err != nil {
 		fmt.Fprintln(stderr, "manifold:", err)
 		return 1
@@ -101,7 +111,7 @@ func lineText(l inventory.Line) string {
 func printApps(w io.Writer, inv *inventory.Inventory) {
 	fmt.Fprintf(w, "Line: %s\n%d repositories, %d manifests, %s\n\n", lineText(inv.Line), len(inv.Repos), len(inv.Apps), inv.GeneratedAt.Format(time.RFC3339))
 	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(tw, "APP\tREPO\tKIND\tSURFACE GO/NPM/LOCK\tSUBSTRATE\tDRIFT\tCI\tPRS\tINSTANCES")
+	fmt.Fprintln(tw, "APP\tREPO\tKIND\tSURFACE GO/NPM/LOCK\tSUBSTRATE\tDRIFT\tSHAPE\tCI\tPRS\tINSTANCES")
 	for _, a := range inv.Apps {
 		goV, lock := "-", "-"
 		if a.Go != nil && a.Go.Surface != "" {
@@ -130,10 +140,29 @@ func printApps(w io.Writer, inv *inventory.Inventory) {
 			}
 			inst = append(inst, s)
 		}
-		fmt.Fprintf(tw, "%s\t%s\t%s\t%s / %s / %s\t%s\t%s\t%s\t%s\t%s\n", a.ID, repo, a.Kind, goV, dash(manifold.NPMText(a.NPM)), lock,
-			substrateText(a.Substrate), drift, manifold.CIText(a.CI), prs, dash(strings.Join(inst, ", ")))
+		shape := "-"
+		if a.Shape != nil {
+			shape = a.Shape.Status
+		}
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%s / %s / %s\t%s\t%s\t%s\t%s\t%s\t%s\n", a.ID, repo, a.Kind, goV, dash(manifold.NPMText(a.NPM)), lock,
+			substrateText(a.Substrate), drift, shape, manifold.CIText(a.CI), prs, dash(strings.Join(inst, ", ")))
 	}
 	_ = tw.Flush()
+	if len(inv.Unmanaged) > 0 {
+		fmt.Fprintf(w, "\nUnmanaged (they look like Manifold apps, and have no manifest):\n")
+		for _, u := range inv.Unmanaged {
+			fmt.Fprintf(w, "  %s: %s\n", u.Repo, strings.Join(u.Reasons, "; "))
+		}
+	}
+	var none []string
+	for _, in := range inv.Instances {
+		if in.NoManifest {
+			none = append(none, in.Name+" ("+in.Status+")")
+		}
+	}
+	if len(none) > 0 {
+		fmt.Fprintf(w, "\nRunning with no manifest: %s\n", strings.Join(none, ", "))
+	}
 }
 
 func substrateText(s inventory.SubstrateFit) string {

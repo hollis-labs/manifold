@@ -21,10 +21,11 @@ import {
   driftTone,
   instanceText,
   instanceTone,
+  shapeTone,
   shortSHA,
   shortVersion,
 } from "./format"
-import type { App, CacheState, Line } from "./types"
+import type { App, CacheState, Instance, Line } from "./types"
 
 /** "npm surface-page" for "npm @hollis-labs/surface-page (package.json)"; a package.json other than
  * the root one keeps its path. */
@@ -76,13 +77,85 @@ export function OutLink({ href, children }: { href: string; children: ReactNode 
   )
 }
 
-export function DriftBadge({ app }: { app: App }) {
+/** The app's drift. compact leaves the release count out of the text (it stays in the title), for
+ * the Apps table. */
+export function DriftBadge({ app, compact = false }: { app: App; compact?: boolean }) {
   const behind = behindText(app.drift)
+  const shown = compact ? behind.replace(/ \(\d+ releases?\)$/, "") : behind
   return (
-    <Badge size="xs" tone={driftTone(app.drift.status)} dot>
+    <Badge
+      size="xs"
+      tone={driftTone(app.drift.status)}
+      dot
+      title={behind ? `${app.drift.status} · ${behind}` : undefined}
+    >
       {app.drift.status}
-      {behind && ` · ${behind}`}
+      {shown && ` · ${shown}`}
     </Badge>
+  )
+}
+
+/** The app's shape (manifold check): its status and how many findings, or "-" when it was not checked. */
+export function ShapeBadge({ app }: { app: App }) {
+  if (!app.shape) return <Text tone="muted">-</Text>
+  const n = app.shape.findings.length
+  return (
+    <Badge
+      size="xs"
+      tone={shapeTone(app.shape.status)}
+      dot
+      title={app.shape.findings.map((f) => `${f.severity} ${f.id}: ${f.message}`).join("\n") || "every check passed"}
+    >
+      {app.shape.status}
+      {n > 0 && ` · ${n}`}
+    </Badge>
+  )
+}
+
+/** Where an instance was found, in brief: "Cerberus manifold (deploy.yaml restarts resource manifold)". */
+export function instanceSource(i: Instance): string {
+  if (i.source === "cerberus") return `Cerberus ${i.resource ?? i.name}${i.matched_by ? ` (${i.matched_by})` : ""}`
+  if (i.source === "instances.yaml")
+    return i.resource ? `instances.yaml, over Cerberus ${i.resource}` : "instances.yaml"
+  return ""
+}
+
+/** The app's conformance: each finding, then what passed and what the inventory does not run. */
+function ShapeSection({ app }: { app: App }) {
+  const shape = app.shape
+  if (!shape) return null
+  return (
+    <Section title={`Shape · manifold check (${shape.findings.length} findings)`} trailing={<ShapeBadge app={app} />}>
+      {shape.findings.length > 0 ? (
+        <ItemGroup density="dense">
+          {shape.findings.map((f) => (
+            <Item key={`${f.id}-${f.message}`} size="dense" variant="outline">
+              <ItemContent className="min-w-0">
+                <ItemTitle className="flex flex-wrap items-center gap-2">
+                  <Badge size="xs" tone={f.severity === "error" ? "destructive" : "warning"} dot>
+                    {f.severity}
+                  </Badge>
+                  <Identifier>{f.id}</Identifier>
+                </ItemTitle>
+                <ItemDescription>{f.message}</ItemDescription>
+              </ItemContent>
+            </Item>
+          ))}
+        </ItemGroup>
+      ) : (
+        <Text tone="muted">Every check the inventory runs passed.</Text>
+      )}
+      {shape.passed.length > 0 && (
+        <Text variant="meta" tone="muted">
+          Passed: {shape.passed.join(", ")}
+        </Text>
+      )}
+      {shape.not_run?.map((n) => (
+        <Text key={n.id} variant="meta" tone="muted">
+          Not run: {n.id}, {n.why}
+        </Text>
+      ))}
+    </Section>
   )
 }
 
@@ -245,6 +318,8 @@ export function AppDetailBody({ app, line }: { app: App; line: Line }) {
         </Section>
       </div>
 
+      <ShapeSection app={app} />
+
       <Section title={`Instances (${app.instances?.length ?? 0})`}>
         {app.instances?.length ? (
           <ItemGroup density="dense">
@@ -263,7 +338,8 @@ export function AppDetailBody({ app, line }: { app: App; line: Line }) {
                     )}
                   </ItemTitle>
                   <ItemDescription className="flex flex-wrap gap-x-3">
-                    <Identifier>{i.url}</Identifier>
+                    {i.url && <Identifier>{i.url}</Identifier>}
+                    {instanceSource(i) && <span>{instanceSource(i)}</span>}
                     {i.version ? (
                       <>
                         <span>rev {shortSHA(i.version.app_revision) || "?"}</span>
@@ -281,7 +357,7 @@ export function AppDetailBody({ app, line }: { app: App; line: Line }) {
           </ItemGroup>
         ) : (
           <Text tone="muted">
-            No instances configured. List them as {"{app, name, url}"} in ~/.config/manifold/instances.yaml.
+            No instances: no Cerberus resource matches this app, and the instances file lists none.
           </Text>
         )}
       </Section>

@@ -14,6 +14,7 @@ import (
 
 	"github.com/hollis-labs/surface/module"
 
+	"github.com/hollis-labs/manifold/conformance"
 	"github.com/hollis-labs/manifold/inventory"
 )
 
@@ -30,8 +31,11 @@ type Snapshot struct {
 	State     inventory.State      `json:"state"`
 }
 
-// newService makes the inventory service at Start; tests replace it.
-var newService = func() *inventory.Service { return inventory.NewService(inventory.Config{}) }
+// newService makes the inventory service at Start; tests replace it. Each app's shape is its
+// conformance (`manifold check`) on the files read over the API, all but generated.current.
+var newService = func() *inventory.Service {
+	return inventory.NewService(inventory.Config{Shape: conformance.InventoryShape(conformance.Options{})})
+}
 
 func init() { module.Register(&mod{}) }
 
@@ -83,10 +87,13 @@ func (m *mod) Manifest() module.Manifest {
 		Tools: append(append([]module.Tool{
 			{
 				Name: "manifold_apps", Level: module.LevelRead,
-				Description: "List every Manifold app (a repository with a surface.yaml) across the hollis-labs, hollis-skunkworks and hollis-projects orgs: " +
+				Description: "List every Manifold app (a repository with a manifold.yaml or surface.yaml) across the hollis-labs, hollis-skunkworks and hollis-projects orgs: " +
 					"its Surface pins (Go module, npm packages, ui.lock.json ref), Substrate pin, drift from the current Surface release (current, behind, incoherent, unknown), " +
-					"CI on the default branch, open pull requests and what its running instances report. Answers at once from the cache (generated_at says how old it is; one older than 5 minutes is rebuilt in the background); refresh: true reads GitHub again and waits. " +
-					"Use manifold_app for one app's modules, deploy targets and instance details.",
+					"its shape (manifold check: ok, warn or error, with the ids of the checks that found something), " +
+					"CI on the default branch, open pull requests and what its running instances report (from Cerberus resources and the instances file). " +
+					"Also lists unmanaged repositories (they look like Manifold apps but have no manifest, with the reason) and running instances with no manifest. " +
+					"Answers at once from the cache (generated_at says how old it is; one older than 5 minutes is rebuilt in the background); refresh: true reads GitHub again and waits. " +
+					"Use manifold_app for one app's modules, shape findings, deploy targets and instance details.",
 				Input:    json.RawMessage(`{"type":"object","properties":{"refresh":{"type":"boolean","description":"Read GitHub, the Go proxy, npm and the instances again instead of the cache."}}}`),
 				Describe: func(json.RawMessage) string { return "List the Manifold apps and their drift" },
 				Run: func(ctx context.Context, _ module.Host, in json.RawMessage) (any, error) {
@@ -105,8 +112,9 @@ func (m *mod) Manifest() module.Manifest {
 			},
 			{
 				Name: "manifold_app", Level: module.LevelRead,
-				Description: "One Manifold app in full: its surface.yaml (title, addr, modules and where each comes from), every Surface pin with its file, Substrate, " +
-					"drift with notes, deploy.yaml targets, CI, open pull requests and each running instance's /api/version (revision, modified, Surface versions, theme hash). " +
+				Description: "One Manifold app in full: its manifest (title, addr, modules and where each comes from), every Surface pin with its file, Substrate, " +
+					"drift with notes, its shape (each manifold check finding with its id, severity and message, and the checks not run in the inventory), " +
+					"deploy.yaml targets, CI, open pull requests and each running instance's /api/version (revision, modified, Surface versions, theme hash). " +
 					"app is an app id (basalisk), a repository (hollis-skunkworks/basalisk or basalisk) or an inventory key.",
 				Input:    json.RawMessage(`{"type":"object","required":["app"],"properties":{"app":{"type":"string","description":"App id, repository (owner/name or name) or key."},"refresh":{"type":"boolean"}}}`),
 				Describe: func(in json.RawMessage) string { return "Show a Manifold app: " + appArg(in) },
