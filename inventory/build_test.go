@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -517,5 +518,56 @@ func TestServiceRevalidate(t *testing.T) {
 	_ = os.WriteFile(store, []byte("{"), 0o600)
 	if inv, _ := NewService(Config{}).WithStore(store).Peek(); inv != nil {
 		t.Error("a corrupt store was loaded")
+	}
+}
+
+// An instance with sign-in on is probed with its key file as a bearer; a loose or missing key
+// file is an error that never shows the key.
+func TestProbeInstanceKeyFile(t *testing.T) {
+	const key = "sk_test_instance_key"
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer "+key {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		_, _ = w.Write([]byte(`{"app_revision":"abc","surface_go_version":"v0.28.1"}`))
+	}))
+	defer srv.Close()
+	dir := t.TempDir()
+	good := filepath.Join(dir, "good.key")
+	if err := os.WriteFile(good, []byte(key+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	loose := filepath.Join(dir, "loose.key")
+	if err := os.WriteFile(loose, []byte(key), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	got := probeInstances(ctx, srv.Client(), []InstanceConfig{
+		{App: "a", Name: "keyed", URL: srv.URL, KeyFile: good},
+		{App: "a", Name: "nokey", URL: srv.URL},
+		{App: "a", Name: "loose", URL: srv.URL, KeyFile: loose},
+		{App: "a", Name: "missing", URL: srv.URL, KeyFile: filepath.Join(dir, "none.key")},
+	}, 2*time.Second, time.Now)
+	byName := map[string]Instance{}
+	for _, in := range got {
+		byName[in.Name] = in
+	}
+	if s := byName["keyed"].Status; s != "ok" {
+		t.Errorf("keyed: %s %s", s, byName["keyed"].Error)
+	}
+	if s := byName["nokey"].Status; s != "unauthorized" {
+		t.Errorf("nokey: %s", s)
+	}
+	if e := byName["loose"].Error; !strings.Contains(e, "0600") {
+		t.Errorf("loose: %q", e)
+	}
+	if byName["missing"].Status != "error" {
+		t.Errorf("missing: %+v", byName["missing"])
+	}
+	for _, in := range got {
+		if strings.Contains(in.Error, key) {
+			t.Errorf("%s: the key leaked into an error", in.Name)
+		}
 	}
 }

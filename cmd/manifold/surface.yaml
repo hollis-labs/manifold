@@ -5,5 +5,8 @@
 app: manifold
 title: Manifold
 addr: 127.0.0.1:8196
+# Sign-in (Substrate identity): the owner sets up an account with a one-time link from
+# `manifold identity setup-link --url <public url>`; scripts and agents use API keys.
+auth: identity
 modules:
   - manifold

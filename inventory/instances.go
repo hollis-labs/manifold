@@ -22,6 +22,10 @@ type InstanceConfig struct {
 	App  string `yaml:"app" json:"app"`
 	Name string `yaml:"name" json:"name"`
 	URL  string `yaml:"url" json:"url"`
+	// KeyFile is a file holding an API key (app.read) for an instance whose app has sign-in on:
+	// sent as a bearer on /api/version. It must be readable by its owner only (0600); its
+	// contents never appear in errors or output.
+	KeyFile string `yaml:"key_file,omitempty" json:"key_file,omitempty"`
 }
 
 // DefaultInstancesFile is ~/.config/manifold/instances.yaml (the user's config directory),
@@ -108,6 +112,14 @@ func probe(ctx context.Context, hc *http.Client, in InstanceConfig, timeout time
 		return inst
 	}
 	req.Header.Set("Accept", "application/json")
+	if in.KeyFile != "" {
+		key, err := readInstanceKey(in.KeyFile)
+		if err != nil {
+			inst.Status, inst.Error = "error", err.Error()
+			return inst
+		}
+		req.Header.Set("Authorization", "Bearer "+key)
+	}
 	resp, err := hc.Do(req)
 	if err != nil {
 		inst.Status, inst.Error = "unreachable", shortErr(err)
@@ -142,4 +154,30 @@ func shortErr(err error) string {
 		return ue.Err.Error()
 	}
 	return err.Error()
+}
+
+// readInstanceKey reads an instance's API key file: owner-only, one non-empty line. Errors name
+// the file, never its contents.
+func readInstanceKey(path string) (string, error) {
+	if strings.HasPrefix(path, "~/") {
+		if home, err := os.UserHomeDir(); err == nil {
+			path = filepath.Join(home, path[2:])
+		}
+	}
+	fi, err := os.Stat(path)
+	if err != nil {
+		return "", fmt.Errorf("key_file %s: %v", path, errors.Unwrap(err))
+	}
+	if fi.Mode().Perm()&0o077 != 0 {
+		return "", fmt.Errorf("key_file %s is mode %04o: make it 0600", path, fi.Mode().Perm())
+	}
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return "", fmt.Errorf("key_file %s: cannot read", path)
+	}
+	key := strings.TrimSpace(string(b))
+	if key == "" || strings.ContainsAny(key, "\r\n") {
+		return "", fmt.Errorf("key_file %s: want one non-empty line", path)
+	}
+	return key, nil
 }
