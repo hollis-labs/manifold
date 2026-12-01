@@ -1,4 +1,8 @@
-package main
+// Package modsource reads a Surface module's manifest from its Go source, without building it:
+// the composite literal its Manifest method returns, with the package's string constants
+// resolved. catalogen uses it for a Surface module that cannot be built in this Go module, and
+// `manifold check` for an app's own modules (on disk or read over the GitHub API).
+package modsource
 
 import (
 	"errors"
@@ -6,26 +10,57 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
+
+	"github.com/hollis-labs/surface/module"
 
 	"github.com/hollis-labs/manifold/catalog"
-	"github.com/hollis-labs/manifold/internal/catalogen/modlist"
 )
 
-// fromSource reads a module's manifest from its source, for a package that cannot be built
-// here: the composite literal its Manifest method returns, with string constants of the
-// package resolved. What is not a literal (a field built by a call, a string from a function)
-// is left out and named in the warnings.
-func fromSource(p modlist.Package) (catalog.Module, []string, error) {
-	fset := token.NewFileSet()
-	var files []*ast.File
-	for _, name := range p.GoFiles {
-		f, err := parser.ParseFile(fset, filepath.Join(p.Dir, name), nil, parser.SkipObjectResolution)
+// ModulePath is the import path of Surface's module contract.
+const ModulePath = "github.com/hollis-labs/surface/module"
+
+// File is one Go source file of the package: its name (for errors) and its content.
+type File struct {
+	Name string
+	Src  []byte
+}
+
+// FromDir reads the manifest of the package in dir from the named files.
+func FromDir(dir string, names []string, importPath string) (catalog.Module, []string, error) {
+	files := make([]File, 0, len(names))
+	for _, n := range names {
+		src, err := os.ReadFile(filepath.Join(dir, n)) //nolint:gosec // a package directory go list or the caller named
 		if err != nil {
 			return catalog.Module{}, nil, err
 		}
-		files = append(files, f)
+		files = append(files, File{Name: n, Src: src})
+	}
+	return FromFiles(files, importPath)
+}
+
+// IsSource reports whether name is a Go file of the package proper (not a test).
+func IsSource(name string) bool {
+	return strings.HasSuffix(name, ".go") && !strings.HasSuffix(name, "_test.go")
+}
+
+// FromFiles reads a module's manifest from its package's source files: the composite literal
+// its Manifest method returns, with string constants of the package resolved. What is not a
+// literal (a field built by a call with arguments, a string from a function) is left out and
+// named in the warnings. A Views (or Tools, ...) field written as append(...) of literals and
+// calls to the package's own functions that return literals is followed.
+func FromFiles(src []File, importPath string) (catalog.Module, []string, error) {
+	fset := token.NewFileSet()
+	var files []*ast.File
+	for _, f := range src {
+		af, err := parser.ParseFile(fset, f.Name, f.Src, parser.SkipObjectResolution)
+		if err != nil {
+			return catalog.Module{}, nil, err
+		}
+		files = append(files, af)
 	}
 	e := &evaluator{consts: constants(files), funcs: map[string]*ast.FuncDecl{}}
 	for _, f := range files {
@@ -36,7 +71,7 @@ func fromSource(p modlist.Package) (catalog.Module, []string, error) {
 		}
 	}
 	for _, f := range files {
-		alias := modlist.ImportName(f, modlist.ModulePath)
+		alias := importName(f, ModulePath)
 		if alias == "" {
 			continue
 		}
@@ -50,7 +85,7 @@ func fromSource(p modlist.Package) (catalog.Module, []string, error) {
 				return catalog.Module{}, nil, errors.New("Manifest does not return a composite literal")
 			}
 			e.alias = alias
-			m := e.manifest(lit, p.ImportPath)
+			m := e.manifest(lit, importPath)
 			if m.ID == "" {
 				return catalog.Module{}, e.warn, errors.New("the manifest's ID could not be read")
 			}
@@ -58,6 +93,38 @@ func fromSource(p modlist.Package) (catalog.Module, []string, error) {
 		}
 	}
 	return catalog.Module{}, nil, errors.New("no Manifest method returning module.Manifest")
+}
+
+// importName is the name path is imported under in f, or "" when f does not import it.
+func importName(f *ast.File, path string) string {
+	for _, im := range f.Imports {
+		p, _ := strconv.Unquote(im.Path.Value)
+		if p != path {
+			continue
+		}
+		if im.Name != nil {
+			return im.Name.Name
+		}
+		return filepath.Base(p)
+	}
+	return ""
+}
+
+// NewModule is a catalog module with empty (not nil) lists.
+func NewModule(id, title, about, pkg string) catalog.Module {
+	return catalog.Module{
+		ID: id, Title: title, About: about, Package: pkg,
+		Views: []catalog.View{}, Commands: []catalog.Command{}, Tools: []catalog.Tool{}, Settings: []catalog.Setting{},
+	}
+}
+
+// Level is the level in force: Surface treats an empty or unknown one as write.
+func Level(l string) string {
+	switch module.Level(l) {
+	case module.LevelRead, module.LevelAct, module.LevelWrite, module.LevelConfirm:
+		return l
+	}
+	return string(module.LevelWrite)
 }
 
 func returnsManifest(fn *ast.FuncDecl, alias string) bool {
@@ -233,38 +300,75 @@ func (e *evaluator) flag(where string, f map[string]ast.Expr, name string) bool 
 	return b
 }
 
-// elements are the composite literals of a slice field's literal.
+// elements are the composite literals of a slice field's literal: a literal, a call to one of
+// the package's functions that returns one, or append(...) of those (with ... on the calls).
 func (e *evaluator) elements(f map[string]ast.Expr, name string) []map[string]ast.Expr {
 	x, ok := f[name]
 	if !ok {
 		return nil
 	}
-	lit, ok := x.(*ast.CompositeLit)
+	lits, ok := e.sliceLiterals(x)
 	if !ok {
-		lit = e.called(x)
-	}
-	if lit == nil {
 		e.warn = append(e.warn, name+" is not a literal; left out")
 		return nil
 	}
 	var out []map[string]ast.Expr
-	for i, el := range lit.Elts {
-		if u, ok := el.(*ast.UnaryExpr); ok && u.Op == token.AND {
-			el = u.X
+	i := 0
+	for _, lit := range lits {
+		for _, el := range lit.Elts {
+			if u, ok := el.(*ast.UnaryExpr); ok && u.Op == token.AND {
+				el = u.X
+			}
+			c, ok := el.(*ast.CompositeLit)
+			if !ok {
+				e.warn = append(e.warn, fmt.Sprintf("%s[%d] is not a literal; left out", name, i))
+				i++
+				continue
+			}
+			out = append(out, fields(c))
+			i++
 		}
-		c, ok := el.(*ast.CompositeLit)
-		if !ok {
-			e.warn = append(e.warn, fmt.Sprintf("%s[%d] is not a literal; left out", name, i))
-			continue
-		}
-		out = append(out, fields(c))
 	}
 	return out
 }
 
+// sliceLiterals are the slice literals x is made of: x itself, the literal a call returns, or
+// each part of an append.
+func (e *evaluator) sliceLiterals(x ast.Expr) ([]*ast.CompositeLit, bool) {
+	if lit, ok := x.(*ast.CompositeLit); ok {
+		return []*ast.CompositeLit{lit}, true
+	}
+	if lit := e.called(x); lit != nil {
+		return []*ast.CompositeLit{lit}, true
+	}
+	call, ok := x.(*ast.CallExpr)
+	if !ok {
+		return nil, false
+	}
+	if id, ok := call.Fun.(*ast.Ident); !ok || id.Name != "append" || len(call.Args) == 0 {
+		return nil, false
+	}
+	var out []*ast.CompositeLit
+	for i, a := range call.Args {
+		if i > 0 && call.Ellipsis == token.NoPos {
+			return nil, false // append(s, elem, ...): single elements are not handled
+		}
+		parts, ok := e.sliceLiterals(a)
+		if !ok {
+			return nil, false
+		}
+		out = append(out, parts...)
+	}
+	return out, true
+}
+
 func (e *evaluator) manifest(lit *ast.CompositeLit, pkg string) catalog.Module {
 	f := fields(lit)
-	m := newModule(e.field("Manifest", f, "ID"), e.field("Manifest", f, "Title"), e.field("Manifest", f, "About"), pkg)
+	m := NewModule(e.field("Manifest", f, "ID"), e.field("Manifest", f, "Title"), e.field("Manifest", f, "About"), pkg)
+	if x, ok := f["Store"]; ok {
+		id, isIdent := x.(*ast.Ident)
+		m.Store = !isIdent || id.Name != "nil"
+	}
 	for i, v := range e.elements(f, "Views") {
 		w := fmt.Sprintf("Views[%d]", i)
 		m.Views = append(m.Views, catalog.View{ID: e.field(w, v, "ID"), Title: e.field(w, v, "Title"), Menu: e.flag(w, v, "Menu"), Multi: e.flag(w, v, "Multi")})
@@ -282,11 +386,14 @@ func (e *evaluator) manifest(lit *ast.CompositeLit, pkg string) catalog.Module {
 				e.warn = append(e.warn, w+".Level is not a constant; read as write")
 			}
 		}
-		m.Tools = append(m.Tools, catalog.Tool{Name: e.field(w, t, "Name"), Level: level(lvl), Description: e.field(w, t, "Description")})
+		m.Tools = append(m.Tools, catalog.Tool{Name: e.field(w, t, "Name"), Level: Level(lvl), Description: e.field(w, t, "Description")})
 	}
 	for i, s := range e.elements(f, "Settings") {
 		w := fmt.Sprintf("Settings[%d]", i)
 		m.Settings = append(m.Settings, catalog.Setting{Key: e.field(w, s, "Key"), Title: e.field(w, s, "Title")})
+	}
+	for i, k := range e.elements(f, "Kinds") {
+		m.Kinds = append(m.Kinds, e.field(fmt.Sprintf("Kinds[%d]", i), k, "Kind"))
 	}
 	return m
 }

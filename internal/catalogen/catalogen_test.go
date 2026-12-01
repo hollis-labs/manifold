@@ -8,6 +8,7 @@ import (
 
 	"github.com/hollis-labs/manifold/catalog"
 	"github.com/hollis-labs/manifold/internal/catalogen/modlist"
+	"github.com/hollis-labs/manifold/internal/modsource"
 )
 
 // The embedded catalog/surface_modules.json is what catalogen writes now, from the Surface
@@ -72,8 +73,8 @@ func TestSourceMatchesRegistry(t *testing.T) {
 
 func TestLevel(t *testing.T) {
 	for in, want := range map[string]string{"read": "read", "act": "act", "write": "write", "confirm": "confirm", "": "write", "bogus": "write"} {
-		if got := level(in); got != want {
-			t.Errorf("level(%q) = %q, want %q", in, got, want)
+		if got := modsource.Level(in); got != want {
+			t.Errorf("Level(%q) = %q, want %q", in, got, want)
 		}
 	}
 }

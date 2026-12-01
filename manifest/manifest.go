@@ -175,15 +175,46 @@ func strictDecode(n *yaml.Node, v any, keys ...string) error {
 
 // Parse reads manifold.yaml strictly (an unknown key is an error) and checks it.
 func Parse(raw []byte) (*Manifest, error) {
+	m, err := Decode(raw)
+	if err != nil {
+		return nil, err
+	}
+	if err := m.Validate(); err != nil {
+		return nil, fmt.Errorf("%s: %w", FileName, err)
+	}
+	return m, nil
+}
+
+// Decode reads manifold.yaml strictly (an unknown key is an error) without checking it: for a
+// caller that reports Validate's problems one by one, as `manifold check` does.
+func Decode(raw []byte) (*Manifest, error) {
 	var m Manifest
 	if err := decodeStrict(raw, &m); err != nil {
 		return nil, fmt.Errorf("%s: %w", FileName, err)
 	}
 	m.Source = FileName
-	if err := m.Validate(); err != nil {
-		return nil, fmt.Errorf("%s: %w", FileName, err)
-	}
 	return &m, nil
+}
+
+// ReasonError is a problem Validate reports because an opt-out has no reason: `auth: off`
+// (Field "auth"), `core: none` or a `remove:` entry (Field "modules"). Its text is the
+// problem; errors.As finds it in Validate's joined error (see Problems).
+type ReasonError struct {
+	Field string
+	Msg   string
+}
+
+func (e *ReasonError) Error() string { return e.Msg }
+
+// Problems splits an error Validate returned into its problems, one per entry.
+func Problems(err error) []error {
+	if err == nil {
+		return nil
+	}
+	if j, ok := err.(interface{ Unwrap() []error }); ok {
+		return j.Unwrap()
+	}
+	return []error{err}
 }
 
 // decodeStrict decodes one YAML document into v, rejecting unknown keys and an empty file.
@@ -274,6 +305,9 @@ func stripPrefix(err error, name string) error {
 func (m *Manifest) Validate() error {
 	var errs []error
 	fail := func(format string, a ...any) { errs = append(errs, fmt.Errorf(format, a...)) }
+	needReason := func(field, format string, a ...any) {
+		errs = append(errs, &ReasonError{Field: field, Msg: fmt.Sprintf(format, a...)})
+	}
 
 	if m.App == "" {
 		fail("app is required")
@@ -287,7 +321,7 @@ func (m *Manifest) Validate() error {
 		}
 	case AuthOff:
 		if strings.TrimSpace(m.Reason) == "" {
-			fail("auth: off needs a reason: why this app has no accounts")
+			needReason("auth", "auth: off needs a reason: why this app has no accounts")
 		}
 	default:
 		fail("auth %q: must be off or identity", m.Auth)
@@ -303,7 +337,7 @@ func (m *Manifest) Validate() error {
 		}
 	case CoreNone:
 		if strings.TrimSpace(m.Modules.Reason) == "" {
-			fail("modules: core: none needs a reason: why this app leaves Manifold's core set out")
+			needReason("modules", "modules: core: none needs a reason: why this app leaves Manifold's core set out")
 		}
 	default:
 		fail("modules.core %q: must be default or none", m.Modules.Core)
@@ -323,7 +357,7 @@ func (m *Manifest) Validate() error {
 		}
 		removed[r.ID] = true
 		if strings.TrimSpace(r.Reason) == "" {
-			fail("modules.remove: removing %s needs a reason", or(r.ID, fmt.Sprintf("[%d]", i)))
+			needReason("modules", "modules.remove: removing %s needs a reason", or(r.ID, fmt.Sprintf("[%d]", i)))
 		}
 	}
 
