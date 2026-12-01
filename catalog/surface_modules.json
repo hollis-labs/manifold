@@ -1,5 +1,5 @@
 {
-  "surface": "v0.27.6",
+  "surface": "v0.28.0",
   "modules": [
     {
       "id": "align",
@@ -706,6 +706,10 @@
         {
           "id": "files.open",
           "title": "Files: open a folder"
+        },
+        {
+          "id": "files.publish",
+          "title": "Files: publish a file to the artifacts service"
         },
         {
           "id": "files.path",
