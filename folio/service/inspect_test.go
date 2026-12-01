@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hollis-labs/substrate/folio/internal/manifest"
-	"github.com/hollis-labs/substrate/folio/service"
+	"github.com/hollis-labs/manifold/folio/internal/manifest"
+	"github.com/hollis-labs/manifold/folio/service"
 )
 
 // presetTree is a throwaway preset directory the tests can edit between

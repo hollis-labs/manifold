@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hollis-labs/substrate/folio"
-	"github.com/hollis-labs/substrate/folio/service"
+	"github.com/hollis-labs/manifold/folio"
+	"github.com/hollis-labs/manifold/folio/service"
 )
 
 func renderTSPlugin(t *testing.T, ui bool, sdk string) string {

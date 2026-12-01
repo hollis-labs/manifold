@@ -10,8 +10,8 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/hollis-labs/substrate/folio/internal/preset"
-	"github.com/hollis-labs/substrate/folio/service"
+	"github.com/hollis-labs/manifold/folio/internal/preset"
+	"github.com/hollis-labs/manifold/folio/service"
 )
 
 // layerTag is appended to a layer-only preset's row in `preset list`.

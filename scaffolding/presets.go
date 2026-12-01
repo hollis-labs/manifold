@@ -1,4 +1,4 @@
-// Package scaffolding ships Surface-owned project presets for Substrate's Folio.
+// Package scaffolding ships Manifold-maintained Surface project presets for Folio.
 package scaffolding
 
 import "embed"

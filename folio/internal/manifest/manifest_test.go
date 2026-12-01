@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hollis-labs/substrate/folio/internal/manifest"
+	"github.com/hollis-labs/manifold/folio/internal/manifest"
 )
 
 func TestDigest_StableForKnownContent(t *testing.T) {
@@ -50,7 +50,7 @@ func sampleManifest() manifest.Manifest {
 			ID:           "base",
 			Version:      "1.0.0",
 			Source:       "local",
-			ResolvedPath: "/Users/chrispian/.folio/presets/local/base@1.0.0",
+			ResolvedPath: "/example/author/.folio/presets/local/base@1.0.0",
 			Digest:       "sha256:0000000000000000000000000000000000000000000000000000000000000000",
 		}},
 		Inputs: map[string]any{

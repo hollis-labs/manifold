@@ -202,3 +202,30 @@ the module lives here for now rather than in a repository of its own.
 Read `AGENTS.md`. In short: views are made from the installed `@surface` components, a look is changed in the Surface
 registry and synced here, and `npx surface-ui verify` and lint enforce it. The full guide is `docs/gui.md` in
 github.com/hollis-labs/surface.
+
+## Folio and Surface preset preparation
+
+`folio/` and `scaffolding/` are independent Go modules imported with history for
+Manifold’s tooling cutover. The renderer and generic presets live in `folio`;
+Surface-specific templates live in `scaffolding`. Both are unreleased destination
+candidates. The app’s existing `newapp` consumer keeps its published source pins
+until the destination modules and shared module collection can be consumed at
+real releases. See [the pack’s cutover steps](scaffolding/README.md#release-dependent-cutover).
+
+From the repository root:
+
+```sh
+go run ./cmd/manifold pins check
+go run ./cmd/manifold pins sync  # repair mirrors from the pinned Substrate BOM
+make folio-check
+make scaffolding-check
+```
+
+`pins` reads `bom/bom.yaml` from the exact Substrate requirement in this root’s
+`go.mod`, through Substrate’s BOM API. It rejects a replaced Substrate requirement.
+The BOM remains the only authored Go-floor/CI pin authority; generated mirrors
+and preset consumers are checked, not a second hand-maintained version list.
+`folio-check` also runs the real pinned Substrate integration harness. The
+Surface pack’s full published-consumer acceptance is
+`cd scaffolding && FOLIO_SURFACE_ACCEPTANCE=all go test -run TestSurfacePresets_Acceptance -count=1 -v .`.
+This preservation check is separate from the release-dependent new-app milestone.

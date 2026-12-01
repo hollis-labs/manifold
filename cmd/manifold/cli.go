@@ -27,13 +27,15 @@ func init() {
 		return
 	}
 	switch os.Args[1] {
-	case "apps", "drift", "generate", "check":
+	case "apps", "drift", "generate", "check", "pins":
 	default:
 		return
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	var code int
 	switch os.Args[1] {
+	case "pins":
+		code = runPins(ctx, os.Args[2:], os.Stdout, os.Stderr)
 	case "generate":
 		code = runGenerate(ctx, os.Args[2:], os.Stdout, os.Stderr, manifest.Options{})
 	case "check":

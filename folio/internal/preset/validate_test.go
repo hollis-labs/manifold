@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hollis-labs/substrate/folio/internal/preset"
+	"github.com/hollis-labs/manifold/folio/internal/preset"
 )
 
 func TestValidate_Valid(t *testing.T) {

@@ -1,4 +1,4 @@
-module github.com/hollis-labs/substrate/folio
+module github.com/hollis-labs/manifold/folio
 
 go 1.26.11
 

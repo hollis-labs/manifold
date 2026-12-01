@@ -3,7 +3,7 @@ package compose_test
 import (
 	"testing"
 
-	"github.com/hollis-labs/substrate/folio/internal/compose"
+	"github.com/hollis-labs/manifold/folio/internal/compose"
 )
 
 // TestSkeleton is a smoke test that the package compiles. Real coverage

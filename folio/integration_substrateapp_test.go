@@ -19,7 +19,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hollis-labs/substrate/folio/service"
+	"github.com/hollis-labs/manifold/folio/service"
 )
 
 // substrate-app renders a Substrate app-host: manifest, generated wiring, boot, identity with an

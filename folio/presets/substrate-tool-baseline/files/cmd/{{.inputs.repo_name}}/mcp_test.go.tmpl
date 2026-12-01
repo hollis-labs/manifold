@@ -54,7 +54,7 @@ func TestMCPHTTPRequiresCredentialAndScope(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, token := range []string{"", "wrong", "test-service-credential", "configured-credential", "limited-credential"} {
-		req := httptest.NewRequest("POST", "/mcp", strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"ping","arguments":{}}}`))
+		req := httptest.NewRequest("POST", "http://localhost/mcp", strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"ping","arguments":{}}}`))
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("Accept", "application/json, text/event-stream")
 		if token != "" {

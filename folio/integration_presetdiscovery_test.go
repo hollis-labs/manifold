@@ -10,9 +10,9 @@ import (
 	"testing/fstest"
 	"time"
 
-	"github.com/hollis-labs/substrate/folio"
-	"github.com/hollis-labs/substrate/folio/internal/manifest"
-	"github.com/hollis-labs/substrate/folio/service"
+	"github.com/hollis-labs/manifold/folio"
+	"github.com/hollis-labs/manifold/folio/internal/manifest"
+	"github.com/hollis-labs/manifold/folio/service"
 )
 
 // allPresetInputs holds a valid input set for rendering each bundled preset

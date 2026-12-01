@@ -7,7 +7,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/hollis-labs/substrate/folio/service"
+	"github.com/hollis-labs/manifold/folio/service"
 )
 
 func presetCmd(bundledFS fs.FS, version string) *cobra.Command {

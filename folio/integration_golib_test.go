@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hollis-labs/substrate/folio"
-	"github.com/hollis-labs/substrate/folio/service"
+	"github.com/hollis-labs/manifold/folio"
+	"github.com/hollis-labs/manifold/folio/service"
 )
 
 // TestIntegration_GoLibPreset exercises the go-lib preset — an importable

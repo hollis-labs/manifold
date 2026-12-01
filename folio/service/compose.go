@@ -5,9 +5,9 @@ import (
 	"io/fs"
 	"strings"
 
-	"github.com/hollis-labs/substrate/folio/internal/compose"
-	"github.com/hollis-labs/substrate/folio/internal/preset"
-	"github.com/hollis-labs/substrate/folio/internal/render"
+	"github.com/hollis-labs/manifold/folio/internal/compose"
+	"github.com/hollis-labs/manifold/folio/internal/preset"
+	"github.com/hollis-labs/manifold/folio/internal/render"
 )
 
 // ignoredInputDeclaredElsewhere reports whether a resolveInputs warning of

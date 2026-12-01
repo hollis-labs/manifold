@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	gh "github.com/hollis-labs/substrate/folio/internal/github"
+	gh "github.com/hollis-labs/manifold/folio/internal/github"
 )
 
 // recRunner is a tiny gh.Runner that records calls and returns scripted

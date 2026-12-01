@@ -1,14 +1,22 @@
 # Surface project presets
 
-Surface owns `surface-app`, `surface-desk` and the `surface-ui` layer in this
-catalog. Folio's independent module in Substrate owns the renderer and generic
-layers.
+This is the preparation candidate for Manifold’s independent Surface preset
+pack, module `github.com/hollis-labs/manifold/scaffolding`. It contains
+`surface-app`, `surface-desk` and the `surface-ui` layer; `../folio` contains the
+renderer and generic layers. Both destination modules are unreleased. Source
+maintenance remains with Surface and Substrate until verified cutover.
 
-From a pinned Surface checkout, point Folio at this directory:
+The templates and defaults are preserved from the source. In particular this
+still generates `surface.yaml` and uses the released Surface module collection.
+It does **not** prove the future `manifold-modules` consumer path. No new optional
+service, identity provider, credential protocol or deployment dependency is added.
+
+From the Manifold checkout, build Folio locally, then point it at this directory:
 
 ```sh
-folio --preset-pack /path/to/pinned-surface/scaffolding preset list
-folio --preset-pack /path/to/pinned-surface/scaffolding plan surface-desk ./example --input repo_name=example --non-interactive
+(cd folio && go build -o ../bin/folio ./cmd/folio)
+bin/folio --preset-pack ./scaffolding preset list
+bin/folio --preset-pack ./scaffolding plan surface-desk ./example --input repo_name=example --non-interactive
 ```
 
 Keep the Folio and catalog revisions with build inputs. Packs do not download
@@ -27,5 +35,32 @@ wiring `go tool surface generate` writes rendered beside it, and the page's modu
 `web/src/generated/<app>.ts`. The desk part of the acceptance suite (`FOLIO_SURFACE_ACCEPTANCE=all`)
 commits a fresh render, runs `make setup` and checks the generator rewrote nothing, then runs
 `make check` and checks Manifold's rule finds exactly one `surface.yaml`. It skips when npm, Go, git
-or the network are missing. Every preset's default `surface_version` is this checkout's release, and
-a desk app's `go.mod` requires this checkout's Go and Substrate; a test fails when they drift.
+or the network are missing. The tests resolve the pack’s selected published Surface release and verify
+that its Go and Substrate requirements match the rendered desk app. Manifold’s
+own app can upgrade independently of the pack’s preserved defaults.
+
+## Release-dependent cutover
+
+1. Reconcile later source fixes against the imported bases before release. The
+   Substrate Lead must publish the Folio deprecation tag before any source
+   removal. Source removal and its CLI/workflow/scan cleanup remain a separate
+   change after verified live cutover.
+2. Release `manifold/folio` using its nested-module tag prefix `folio/`. Then
+   change this pack’s test imports and go.mod from `substrate/folio` to that
+   exact destination release. Its current published source pin includes the
+   latest imported materialize fix; there is no local replacement or workspace.
+3. Once `hollis-labs/manifold-modules` has a compatible release, rewrite the desk
+   preset’s module imports and web sources to the selected collection, add the
+   exact released dependency, and emit `manifold.yaml` with Manifold generation
+   as the build/CI source. Preserve module/menu/home composition, identity owner
+   setup, scoped automation access and backup behavior. Keep registry source
+   verification on both build entry points.
+4. Release this pack with the `scaffolding/` tag prefix. Update Manifold’s root
+   go.mod, `newapp` imports, generated versions and reproduce instructions to
+   the destination Folio/pack releases. The existing root consumer intentionally
+   retains its published source dependencies in this preparation candidate.
+5. Prove a fresh generated app builds and starts using only released artifacts;
+   exercise owner setup, automation access, backups and an app-owned module
+   change. Only then record the new-app milestone and update source maintenance
+   guidance. The existing Surface acceptance suite is useful evidence of
+   preservation, not completion of this independent new-app proof.

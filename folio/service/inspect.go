@@ -10,7 +10,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/hollis-labs/substrate/folio/internal/manifest"
+	"github.com/hollis-labs/manifold/folio/internal/manifest"
 )
 
 // InspectOptions parameterises Service.Inspect.

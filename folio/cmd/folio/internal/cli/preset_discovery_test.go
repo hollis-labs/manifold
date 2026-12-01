@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hollis-labs/substrate/folio/cmd/folio/internal/cli"
-	"github.com/hollis-labs/substrate/folio/service"
+	"github.com/hollis-labs/manifold/folio/cmd/folio/internal/cli"
+	"github.com/hollis-labs/manifold/folio/service"
 )
 
 // isolateHome points the user preset dir (~/.folio/presets/local) at a temp

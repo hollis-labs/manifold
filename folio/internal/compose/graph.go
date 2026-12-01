@@ -6,7 +6,7 @@ import (
 	"path"
 	"strings"
 
-	"github.com/hollis-labs/substrate/folio/internal/preset"
+	"github.com/hollis-labs/manifold/folio/internal/preset"
 )
 
 // LoadResult is returned by a Loader when it resolves a composes[] entry.
@@ -23,7 +23,7 @@ type LoadResult struct {
 	Source string
 
 	// ResolvedPath is the human-readable path the loader resolved
-	// (e.g., "bundled:presets/base" or "/home/user/.folio/presets/local/base@1.2.0").
+	// (e.g., "bundled:presets/base" or "/example/user/.folio/presets/local/base@1.2.0").
 	ResolvedPath string
 
 	// ParentDir is the directory this preset lives in, expressed in the

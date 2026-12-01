@@ -10,8 +10,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/hollis-labs/substrate/folio/internal/manifest"
-	"github.com/hollis-labs/substrate/folio/internal/preset"
+	"github.com/hollis-labs/manifold/folio/internal/manifest"
+	"github.com/hollis-labs/manifold/folio/internal/preset"
 )
 
 // SyncOptions parameterises Service.Sync.

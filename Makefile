@@ -1,4 +1,5 @@
 .PHONY: setup check build dev typecheck lint ui-verify ui-sync ui-status serve vet test go-build generate generate-check scan live
+.PHONY: folio-check scaffolding-check
 
 # The registry items this app installs. surface-ui adds what each depends on and records every file's
 # hash in ui.lock.json. To use another component: `npx surface-ui add <name>`, then commit what it wrote.
@@ -61,6 +62,19 @@ test:
 # The opt-in live inventory test: GitHub, the Go proxy and npm, for real.
 live:
 	MANIFOLD_LIVE=1 go test ./inventory -run Live -count=1 -v
+
+# Independent destination tooling modules. CI also installs the lint tools
+# required by Folio's generated-consumer conformance tests.
+folio-check:
+	go run ./cmd/manifold pins check
+	sh folio/scripts/check-platform-pins-drift.sh folio
+	sh folio/scripts/check-platform-pins-drift.sh folio --self-test
+	cd folio && GOWORK=off go vet ./...
+	FOLIO_SUBSTRATE_VERSION=$$(go run ./cmd/manifold pins substrate-version); \
+		cd folio && GOWORK=off FOLIO_REQUIRE_TOOLS=1 FOLIO_SUBSTRATE_VERSION=$$FOLIO_SUBSTRATE_VERSION go test -race ./...
+
+scaffolding-check:
+	cd scaffolding && GOWORK=off go vet ./... && GOWORK=off go test -race ./...
 
 # The repository is public: no secrets, internal hosts or addresses, or personal paths.
 scan:

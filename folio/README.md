@@ -7,6 +7,15 @@ text/template tree) into a new project directory, with a `.folio.yaml`
 breadcrumb recording exactly what was generated so the project can be
 re-rendered later (and, in a future release, synced when the preset evolves).
 
+## Preparation status
+
+This is the history-preserving destination for Folio in Manifold, with module path
+`github.com/hollis-labs/manifold/folio`. It has no destination release yet. Build
+from this checkout for review; do not use an invented destination version.
+Substrate continues maintaining its Folio source and Surface its preset pack
+until verified cutover. See [the destination pack](../scaffolding/README.md) for
+what remains before a new app can use the independent module collection.
+
 ## Status
 
 Folio ships Go libraries, class 1 apps, class 2 tools and services, a Nanite plugin,
@@ -41,7 +50,7 @@ Existing generated apps are not rewritten or migrated by this retirement.
 
 ## Surface apps
 
-These presets are owned by [Surface’s catalog](https://github.com/hollis-labs/surface/tree/main/scaffolding) and require its explicit `--preset-pack`; they are not embedded in Folio.
+The destination Surface catalog is [Manifold’s independent pack](../scaffolding/README.md). It requires an explicit `--preset-pack`; it is not embedded in Folio. The source pack remains maintained in Surface until cutover.
 
 `surface-app` (a plain web app: the app frame and views) and `surface-desk` (a Go server on Surface with
 windows, the agent panel and cards) scaffold an app whose interface is built from Surface's `@surface`
@@ -68,7 +77,9 @@ Application data and configuration remain in their XDG locations.
 ## Quickstart
 
 ```sh
-go install github.com/hollis-labs/substrate/folio/cmd/folio@latest
+# From the Manifold checkout, build the unreleased destination locally.
+(cd folio && go build -o ../bin/folio ./cmd/folio)
+# Use bin/folio below (or put that directory on PATH).
 
 folio new base /tmp/folio-smoke \
   --input project_name=smoke_test \
@@ -228,13 +239,18 @@ drift check on push and pull requests to `main`.
 `platform-pins.yaml` mirrors the portfolio's version pins (Go floor,
 `actions/checkout`, `actions/setup-go`, golangci-lint action and binary,
 govulncheck) from `bom/bom.yaml` in github.com/hollis-labs/substrate, the source.
-Do not edit it by hand: change the BOM and run `substrate pins sync --folio <this
-dir>` from a Substrate checkout. It does not drive rendering yet: the presets still carry
+Do not edit it by hand. From the Manifold repository root, run
+`go run ./cmd/manifold pins sync` (or `pins check`). This loads the BOM from the
+exact Substrate requirement in Manifold’s go.mod; it never follows a sibling
+checkout or local replacement. It does not drive rendering yet: the presets still carry
 the literals, and `scripts/check-platform-pins-drift.sh` fails when any of them —
-preset `go_version` defaults, rendered workflow templates, folio's own CI, the
+preset `go_version` defaults, rendered workflow templates, the
 conformance script's floor, or (with `--checklist FILE`) the ratified lib
 checklist — disagrees with the manifest. `--self-test` breaks one value at a time
-in a scratch copy and requires exactly that check to fail.
+in a scratch copy and requires exactly that check to fail. Manifold’s root
+`.github/workflows/folio-checks.yml` runs the checks and takes
+`FOLIO_SUBSTRATE_VERSION` from `manifold pins substrate-version`; no separate
+framework-version constant is maintained in CI.
 
 ## License
 
@@ -267,8 +283,8 @@ Plan output uses paths relative to that root. This is new-project generation; `f
 
 ## Starter agent directory
 
-The shared `agent-dir` layer remains available for composition. Surface owns the
-`surface-desk` preset that composes it; see the pinned Surface pack's documentation.
+The shared `agent-dir` layer remains available for explicit composition. The
+current `surface-desk` preset does not compose it; see the destination pack’s documentation.
 Legacy ADE/chat scaffolds and their backend switches are retired.
 
 
@@ -282,8 +298,8 @@ framework scaffolding. Local user-preset lookup keeps its existing precedence.
 
 Packs share the virtual `presets/` root with built-ins. Existing relative
 composition paths, declared IDs and version constraints are checked across that
-root. This lets Surface own its three `surface-*` presets while `surface-desk`
-composes Substrate's single `agent-dir` layer. The API equivalent is
+root. Generic layers remain in Folio; the three `surface-*` presets live in
+Manifold’s independent `scaffolding` module. The API equivalent is
 `folio.WithPresetPacks(bundledFS, packFS...)`; pass the result as `BundledFS`.
 
 Use a pinned checkout or an extracted, verified release pack. Folio does not
@@ -296,19 +312,20 @@ build inputs. Physical source relocation is a separate cleanup step.
 
 ## Source ownership
 
-Folio is an independent module at `hollis-labs/substrate/folio`. Build and test
-from this directory; the root framework does not import the scaffolder. Its
-framework dependencies retain their selected versions until the adoption pass.
-The 16 built-in presets are generic/framework scaffolding. The three Surface
-presets now live at `hollis-labs/surface/scaffolding/presets/`; examples earlier
+The destination module is `github.com/hollis-labs/manifold/folio`. Build and test
+from this directory. The root app still consumes the published source Folio until
+the destination is released. Current publisher/maintenance assignments, including
+the source descriptor, stay in force until verified cutover.
+The built-in presets are generic/framework scaffolding. The three Surface
+presets now live at `hollis-labs/manifold/scaffolding/presets/`; examples earlier
 in this document that name Surface require that explicit pack:
 
 ```sh
-folio --preset-pack /path/to/pinned-surface/scaffolding preset list
-folio --preset-pack /path/to/pinned-surface/scaffolding plan surface-desk ./example --input repo_name=example --non-interactive
+folio --preset-pack /path/to/pinned-manifold/scaffolding preset list
+folio --preset-pack /path/to/pinned-manifold/scaffolding plan surface-desk ./example --input repo_name=example --non-interactive
 ```
 
-Surface's scaffolding suite owns those templates' rendering, escaping and
+The scaffolding suite checks those templates' rendering, escaping and
 agent-directory coverage. The shared `agent-dir` layer is embedded here only.
 Keep both source revisions with build inputs; Folio validates declared preset
 versions but does not fetch a matching release for you. No consumer pin sweep

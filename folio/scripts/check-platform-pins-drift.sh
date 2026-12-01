@@ -102,14 +102,15 @@ if [ "$selftest" = 1 ]; then
 	mutate "go-default-wrong" presets/base/preset.yaml 's/default: "1.26.11"/default: "1.26.5"/' "go-default:presets/base/preset.yaml"
 	mutate "go-mod-wrong" go.mod 's/^go 1\.26\.11$/go 1.26.5/' "go-mod:go.mod"
 	mutate "floor-script-wrong" scripts/check-lib-conformance.sh 's/"\$patch" -ge 11 \]/"$patch" -ge 5 ]/' "go-floor-script:scripts/check-lib-conformance.sh"
-	# first occurrence only: a file with SOME wrong tags must fail too
-	mutate "checkout-one-of-many-wrong" .github/workflows/ci.yml '1,/actions\/checkout@v5/s/actions\/checkout@v5/actions\/checkout@v4/' "checkout:.github/workflows/ci.yml"
+	# The executable Folio CI lives at the parent repository root. Exercise
+	# workflow pins using the generated consumer template in this module.
+	mutate "checkout-wrong" "$CHK" '1,/actions\/checkout@v5/s/actions\/checkout@v5/actions\/checkout@v4/' "checkout:$CHK"
 	mutate "setup-go-wrong" "$CHK" 's/actions\/setup-go@v6/actions\/setup-go@v5/' "setup-go:$CHK"
 	mutate "golangci-action-wrong" "$CHK" 's/golangci-lint-action@v7/golangci-lint-action@v8/' "golangci-action:$CHK"
 	mutate "golangci-version-wrong" "$CHK" 's/version: v2\.11\.4/version: v2.11.3/' "golangci-version:$CHK"
 	mutate "govulncheck-wrong" "$CHK" 's/govulncheck@v1\.8\.0/govulncheck@v1.7.0/' "govulncheck:$CHK"
 	mutate "govulncheck-latest" "$CHK" 's/govulncheck@v1\.8\.0/govulncheck@latest/' "govulncheck:$CHK no-latest:$CHK"
-	mutate "lint-version-latest" .github/workflows/ci.yml 's/version: v2\.11\.4/version: latest/' "golangci-version:.github/workflows/ci.yml no-latest:.github/workflows/ci.yml"
+	mutate "lint-version-latest" "$CHK" 's/version: v2\.11\.4/version: latest/' "golangci-version:$CHK no-latest:$CHK"
 	if [ -n "$checklist" ]; then
 		mutate "checklist-stale-pin" @checklist 's/(`@v1\.8\.0`)/(`@v1.2.0`)/' "checklist-govulncheck"
 		mutate "checklist-no-manifest-ref" @checklist 's/platform-pins\.yaml/pins/g' "checklist-govulncheck"

@@ -1,5 +1,10 @@
 # Surface apps: surface-app and surface-desk
 
+Historical renderer notes retained with Folio’s source history. For current
+layout, defaults, pack commands and preparation limits, use
+[the Surface pack README](../../scaffolding/README.md). In particular, the
+current desk preset no longer composes the agent-directory layer described below.
+
 Two presets scaffold an app whose interface is built the way Surface's `docs/gui.md` sets out
 (github.com/hollis-labs/surface): anything that draws comes from the `@surface` registry, a look is changed
 in the registry or the theme and never in the app, and the tooling enforces it.

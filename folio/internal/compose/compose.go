@@ -15,7 +15,7 @@ package compose
 import (
 	"io/fs"
 
-	"github.com/hollis-labs/substrate/folio/internal/preset"
+	"github.com/hollis-labs/manifold/folio/internal/preset"
 )
 
 // MaxComposeDepth caps the depth of transitive composes: walks. Exceeding the

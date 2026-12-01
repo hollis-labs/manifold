@@ -5,7 +5,7 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"github.com/hollis-labs/substrate/folio"
+	"github.com/hollis-labs/manifold/folio"
 )
 
 func TestPresetPacksFilesystem(t *testing.T) {

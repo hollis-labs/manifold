@@ -5,8 +5,8 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/hollis-labs/manifold/scaffolding"
 	"github.com/hollis-labs/substrate/folio/service"
-	"github.com/hollis-labs/surface/scaffolding"
 )
 
 func TestSurfacePresetDiscovery(t *testing.T) {

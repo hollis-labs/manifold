@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hollis-labs/substrate/folio"
-	"github.com/hollis-labs/substrate/folio/internal/manifest"
-	"github.com/hollis-labs/substrate/folio/service"
+	"github.com/hollis-labs/manifold/folio"
+	"github.com/hollis-labs/manifold/folio/internal/manifest"
+	"github.com/hollis-labs/manifold/folio/service"
 )
 
 // TestIntegration_BundledBasePreset is the v0 end-to-end gate. It exercises

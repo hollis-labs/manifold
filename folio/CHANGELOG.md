@@ -8,6 +8,18 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Generated class 2 MCP credential/scope tests now address a loopback host,
+  matching the MCP transport’s host guard. The default `httptest` host was
+  rejected before valid credentials could reach the scope checks; production
+  host/auth policy is unchanged.
+
+- Prepare the independent `github.com/hollis-labs/manifold/folio` module in
+  Manifold with preserved source history. Generic presets and renderer behavior
+  are retained. Destination CI runs the real Substrate consumer harness using
+  Manifold’s own Substrate pin; `manifold pins sync/check` delegates to that
+  release’s BOM. This is an unreleased preparation candidate, not source
+  deprecation or a completed ownership cutover.
+
 - Folio's writer now imports the materialize engine from its new home,
   `github.com/hollis-labs/libs/harness/core/workspace/materialize` (and its
   `artifact` package), at the BOM's `harness/core` pin. The standalone

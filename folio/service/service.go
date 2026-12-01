@@ -18,11 +18,11 @@ import (
 
 	"github.com/hollis-labs/libs/harness/core/workspace/materialize"
 	"github.com/hollis-labs/libs/harness/core/workspace/materialize/artifact"
-	"github.com/hollis-labs/substrate/folio/internal/compose"
-	"github.com/hollis-labs/substrate/folio/internal/deployment"
-	"github.com/hollis-labs/substrate/folio/internal/manifest"
-	"github.com/hollis-labs/substrate/folio/internal/preset"
-	"github.com/hollis-labs/substrate/folio/internal/render"
+	"github.com/hollis-labs/manifold/folio/internal/compose"
+	"github.com/hollis-labs/manifold/folio/internal/deployment"
+	"github.com/hollis-labs/manifold/folio/internal/manifest"
+	"github.com/hollis-labs/manifold/folio/internal/preset"
+	"github.com/hollis-labs/manifold/folio/internal/render"
 )
 
 // Options configure a Service. Both BundledFS and UserDir are optional —

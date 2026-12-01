@@ -1,0 +1,117 @@
+# Folio remains an independent module. Run its real Substrate consumer harness here.
+# CI pins are generated from the Substrate BOM by `manifold pins sync`.
+name: folio
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "folio/**"
+      - "go.mod"
+      - "go.sum"
+      - "internal/pins/**"
+      - "cmd/manifold/pins.go"
+      - "scan-public.allow.d/folio-history.allow"
+      - ".github/workflows/scaffolding-checks.yml"
+      - ".github/workflows/folio-checks.yml"
+  pull_request:
+    paths:
+      - "folio/**"
+      - "go.mod"
+      - "go.sum"
+      - "internal/pins/**"
+      - "cmd/manifold/pins.go"
+      - "scan-public.allow.d/folio-history.allow"
+      - ".github/workflows/scaffolding-checks.yml"
+      - ".github/workflows/folio-checks.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: folio-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GOWORK: "off"
+
+defaults:
+  run:
+    working-directory: folio
+
+jobs:
+  test:
+    name: test (framework tests required)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: folio/go.mod
+          cache-dependency-path: folio/go.sum
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      # The go-lib conformance tests and the transport-gate proof run the pinned linter
+      # (folio/platform-pins.yaml golangci_lint_version).
+      - name: install golangci-lint for the preset tests
+        run: |
+          version=$(awk -F'"' '/^  golangci_lint_version:/ { print $2 }' platform-pins.yaml)
+          test -n "$version"
+          go install "github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$version"
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+      - name: Substrate pin and BOM mirror
+        working-directory: .
+        run: |
+          echo "FOLIO_SUBSTRATE_VERSION=$(go run ./cmd/manifold pins substrate-version)" >> "$GITHUB_ENV"
+          go run ./cmd/manifold pins check
+      - name: public source history
+        working-directory: .
+        run: python3 scripts/scan-public --ref HEAD
+      - name: go vet
+        run: go vet ./...
+      - name: go test -race
+        env:
+          FOLIO_REQUIRE_TOOLS: "1"
+        run: go test -race ./...
+
+  lint:
+    name: lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: folio/go.mod
+          cache-dependency-path: folio/go.sum
+      - uses: golangci/golangci-lint-action@v7
+        with:
+          version: v2.11.4
+          working-directory: folio
+
+  vuln:
+    name: govulncheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: folio/go.mod
+          cache-dependency-path: folio/go.sum
+      - name: govulncheck
+        run: |
+          version=$(awk -F'"' '/^  govulncheck_version:/ { print $2 }' platform-pins.yaml)
+          test -n "$version"
+          go run "golang.org/x/vuln/cmd/govulncheck@$version" ./...
+
+  pins:
+    name: platform pins
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      # Every version pin Folio carries (preset defaults, rendered workflow templates) must agree with
+      # folio/platform-pins.yaml.
+      - name: drift check
+        run: sh scripts/check-platform-pins-drift.sh .
+      - name: drift check positive control
+        run: sh scripts/check-platform-pins-drift.sh . --self-test

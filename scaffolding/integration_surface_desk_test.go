@@ -17,22 +17,46 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/hollis-labs/surface/scaffolding"
+	"github.com/hollis-labs/manifold/scaffolding"
 )
 
-// pins are what this Surface checkout is: its release (every @hollis-labs/surface-* package
-// carries it; scripts/version.mjs keeps them one) and the Go toolchain and Substrate its go.mod
-// requires. A rendered desk app must ask for the same, or it builds against a Substrate the
-// Surface it requires was never tested with.
+// pins describe the published Surface release selected by this pack. The pack is
+// independent of Surface's source checkout and Manifold's app upgrade cadence.
 type pins struct{ Surface, Go, Substrate string }
 
 func repoPins(t *testing.T) pins {
 	t.Helper()
-	var page struct{ Version string }
-	if err := json.Unmarshal([]byte(readFile(t, "../packages/page/package.json")), &page); err != nil {
+	raw, err := fs.ReadFile(scaffolding.Presets, "presets/surface-desk/preset.yaml")
+	if err != nil {
 		t.Fatal(err)
 	}
-	return pins{Surface: page.Version, Go: goDirective(t, readFile(t, "../go.mod")), Substrate: substratePin(t, readFile(t, "../go.mod"))}
+	var preset struct {
+		Inputs []struct{ Name, Default string }
+	}
+	if decodeErr := yaml.Unmarshal(raw, &preset); decodeErr != nil {
+		t.Fatal(decodeErr)
+	}
+	var version string
+	for _, input := range preset.Inputs {
+		if input.Name == "surface_version" {
+			version = input.Default
+		}
+	}
+	if version == "" {
+		t.Fatal("surface-desk has no default Surface release")
+	}
+	cmd := exec.Command("go", "mod", "download", "-json", "github.com/hollis-labs/surface@v"+version)
+	cmd.Env = append(os.Environ(), "GOWORK=off")
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("resolve published Surface v%s: %v", version, err)
+	}
+	var mod struct{ GoMod string }
+	if decodeErr := json.Unmarshal(out, &mod); decodeErr != nil {
+		t.Fatal(decodeErr)
+	}
+	gomod := readFile(t, mod.GoMod)
+	return pins{Surface: version, Go: goDirective(t, gomod), Substrate: substratePin(t, gomod)}
 }
 
 func goDirective(t *testing.T, gomod string) string {
@@ -53,10 +77,8 @@ func substratePin(t *testing.T, gomod string) string {
 	return m[1]
 }
 
-// TestSurfacePresets_PinsMatchRepository fails when a release moves Surface's version or its
-// Substrate and the presets are left behind: every preset's default surface_version is this
-// checkout's release, and a desk app's go.mod asks for this checkout's Go and Substrate.
-func TestSurfacePresets_PinsMatchRepository(t *testing.T) {
+// The defaults must form a coherent consumer of the selected published release.
+func TestSurfacePresets_PinsMatchRelease(t *testing.T) {
 	want := repoPins(t)
 	for _, id := range []string{"surface-app", "surface-desk", "surface-ui"} {
 		raw, err := fs.ReadFile(scaffolding.Presets, "presets/"+id+"/preset.yaml")
@@ -77,7 +99,7 @@ func TestSurfacePresets_PinsMatchRepository(t *testing.T) {
 			if in.Name == "surface_version" {
 				found = true
 				if in.Default != want.Surface {
-					t.Errorf("%s: surface_version defaults to %v; this checkout is %s (packages/page/package.json)", id, in.Default, want.Surface)
+					t.Errorf("%s: surface_version defaults to %v; the selected release is %s", id, in.Default, want.Surface)
 				}
 			}
 		}
@@ -87,10 +109,10 @@ func TestSurfacePresets_PinsMatchRepository(t *testing.T) {
 	}
 	gomod := readFile(t, filepath.Join(renderSurface(t, "surface-desk", map[string]any{"repo_name": "pin-drift"}), "go.mod"))
 	if got := goDirective(t, gomod); got != want.Go {
-		t.Errorf("desk go.mod: go %s; this checkout's go.mod says %s", got, want.Go)
+		t.Errorf("desk go.mod: go %s; the selected release's go.mod says %s", got, want.Go)
 	}
 	if got := substratePin(t, gomod); got != want.Substrate {
-		t.Errorf("desk go.mod: substrate %s; this checkout's go.mod requires %s", got, want.Substrate)
+		t.Errorf("desk go.mod: substrate %s; the selected release's go.mod requires %s", got, want.Substrate)
 	}
 	if !strings.Contains(gomod, "require github.com/hollis-labs/surface v"+want.Surface+"\n") {
 		t.Errorf("desk go.mod does not require surface v%s:\n%s", want.Surface, gomod)
@@ -269,6 +291,9 @@ func needTools(t *testing.T, names ...string) {
 	t.Helper()
 	for _, n := range names {
 		if _, err := exec.LookPath(n); err != nil {
+			if os.Getenv("FOLIO_REQUIRE_TOOLS") == "1" {
+				t.Fatalf("required tool %s not found: %v", n, err)
+			}
 			t.Skipf("%s not found: %v", n, err)
 		}
 	}
@@ -281,6 +306,9 @@ func needNetwork(t *testing.T, urls ...string) {
 	for _, u := range urls {
 		resp, err := client.Head(u)
 		if err != nil {
+			if os.Getenv("FOLIO_REQUIRE_TOOLS") == "1" {
+				t.Fatalf("required network to %s: %v", u, err)
+			}
 			t.Skipf("no network to %s: %v", u, err)
 		}
 		_ = resp.Body.Close()
