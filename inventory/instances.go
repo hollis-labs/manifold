@@ -2,6 +2,7 @@ package inventory
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -129,8 +130,17 @@ func probe(ctx context.Context, hc *http.Client, in InstanceConfig, timeout time
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	inst.HTTPStatus = resp.StatusCode
 	switch {
+	case (resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden) && in.KeyFile == "":
+		// Sign-in is on. The page's public build file still says which Surface it runs and its
+		// theme; the revision needs /api/version, which Surface is to serve without sign-in.
+		if v, ok := probeBuildFile(ctx, hc, in.URL); ok {
+			inst.Status, inst.Version = "signed-in", v
+			inst.Error = "sign-in on: Surface version and theme from /surface-build.json; the revision needs /api/version"
+		} else {
+			inst.Status, inst.Error = "unauthorized", "answers, but /api/version needs a sign-in"
+		}
 	case resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden:
-		inst.Status, inst.Error = "unauthorized", "answers, but /api/version needs a sign-in"
+		inst.Status, inst.Error = "unauthorized", "its key_file was refused by /api/version"
 	case resp.StatusCode != http.StatusOK:
 		inst.Status, inst.Error = "error", fmt.Sprintf("/api/version: HTTP %d", resp.StatusCode)
 	default:
@@ -180,4 +190,29 @@ func readInstanceKey(path string) (string, error) {
 		return "", fmt.Errorf("key_file %s: want one non-empty line", path)
 	}
 	return key, nil
+}
+
+// probeBuildFile reads an app page's public /surface-build.json: the Surface web version and
+// theme hash, for an app whose /api/version needs a sign-in.
+func probeBuildFile(ctx context.Context, hc *http.Client, base string) (*VersionReport, bool) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(base, "/")+"/surface-build.json", nil)
+	if err != nil {
+		return nil, false
+	}
+	resp, err := hc.Do(req)
+	if err != nil {
+		return nil, false
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusOK {
+		return nil, false
+	}
+	var b struct {
+		SurfaceVersion string `json:"surface_version"`
+		ThemeSHA256    string `json:"theme_sha256"`
+	}
+	if json.NewDecoder(io.LimitReader(resp.Body, 1<<16)).Decode(&b) != nil || b.SurfaceVersion == "" {
+		return nil, false
+	}
+	return &VersionReport{SurfaceWebVersion: b.SurfaceVersion, ThemeSHA256: b.ThemeSHA256}, true
 }
