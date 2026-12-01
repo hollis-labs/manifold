@@ -292,14 +292,16 @@ func matchInstances(inv *Inventory, instances []Instance) {
 }
 
 // runInstances asks every planned instance for /api/version, each with its own timeout, and
-// keeps what is already known of the others (a stopped resource).
+// keeps what is already known of the others (a stopped resource). An instance that needs to
+// show a Surface app and does not (no Surface Go version in its answer) is dropped.
 func runInstances(ctx context.Context, cfg Config, plan []planned) []Instance {
 	out := make([]Instance, len(plan))
+	keep := make([]bool, len(plan))
 	var wg sync.WaitGroup
 	for i, p := range plan {
 		if !p.probe {
 			p.inst.CheckedAt = cfg.Now().UTC()
-			out[i] = p.inst
+			out[i], keep[i] = p.inst, true
 			continue
 		}
 		wg.Add(1)
@@ -309,10 +311,17 @@ func runInstances(ctx context.Context, cfg Config, plan []planned) []Instance {
 			got.Source, got.Resource, got.ResourceStatus = p.inst.Source, p.inst.Resource, p.inst.ResourceStatus
 			got.MatchedBy, got.NoManifest, got.UnmanagedRepo = p.inst.MatchedBy, p.inst.NoManifest, p.inst.UnmanagedRepo
 			out[i] = got
+			keep[i] = !p.needSurface || (got.Version != nil && got.Version.SurfaceGoVersion != "")
 		}(i, p)
 	}
 	wg.Wait()
-	return out
+	kept := out[:0]
+	for i, in := range out {
+		if keep[i] {
+			kept = append(kept, in)
+		}
+	}
+	return kept
 }
 
 // matches reports whether ref names this app: its id, its repository (owner/name or name)

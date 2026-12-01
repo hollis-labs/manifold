@@ -26,15 +26,17 @@ const maxMainFiles = 24
 type ReadFunc func(ctx context.Context, path string) ([]byte, error)
 
 // DetectUnmanaged says why a repository with no manifest looks like a Manifold app, from its
-// file list and the files it reads. No reason means it does not. The signs, any of which is
-// enough:
+// file list and the files it reads. No reason means it does not. The signs are Surface's, and
+// any of them is enough:
 //
-//   - a go.mod requires github.com/hollis-labs/surface or substrate, and a main package
-//     (a main.go, or a .go file directly in cmd/<name>/) imports github.com/hollis-labs/surface/app;
+//   - a go.mod requires github.com/hollis-labs/surface, and a main package (a main.go, or a .go
+//     file directly in cmd/<name>/) imports github.com/hollis-labs/surface/app;
 //   - a .folio.yaml was rendered from a Surface or Manifold preset (an id starting surface- or
 //     manifold-);
-//   - a deploy.yaml is a fleet-deploy/v1 descriptor;
 //   - a package.json depends on @hollis-labs/surface-page.
+//
+// A fleet-deploy/v1 deploy.yaml is supporting evidence only: it is listed after a sign, never
+// alone, because ordinary services are deployed the same way.
 //
 // Directories the scan skips (node_modules, vendor, testdata, Surface's presets) are skipped
 // here too. A file that cannot be read is not a sign; its error is returned among errs.
@@ -66,7 +68,7 @@ func DetectUnmanaged(ctx context.Context, paths []string, read ReadFunc) (reason
 	}
 	fail := func(err error) { errs = append(errs, err.Error()) }
 
-	// Surface or Substrate in a go.mod, and a main package that runs a Surface app.
+	// Surface in a go.mod, and a main package that runs a Surface app.
 	var requires []string
 	for _, p := range goMods {
 		raw, err := read(ctx, p)
@@ -80,9 +82,6 @@ func DetectUnmanaged(ctx context.Context, paths []string, read ReadFunc) (reason
 		}
 		if g.Surface != "" {
 			requires = append(requires, p+" requires "+surfaceGoModule+" "+g.Surface)
-		}
-		if g.Substrate != "" {
-			requires = append(requires, p+" requires "+substrateGoModule+" "+g.Substrate)
 		}
 	}
 	if len(requires) > 0 {
@@ -125,20 +124,6 @@ func DetectUnmanaged(ctx context.Context, paths []string, read ReadFunc) (reason
 		}
 	}
 
-	for _, p := range deploys {
-		raw, err := read(ctx, p)
-		if err != nil {
-			fail(err)
-			continue
-		}
-		var d struct {
-			Schema string `yaml:"schema"`
-		}
-		if yaml.Unmarshal(raw, &d) == nil && d.Schema == "fleet-deploy/v1" {
-			reasons = append(reasons, p+" is a fleet-deploy/v1 descriptor")
-		}
-	}
-
 	for _, p := range pkgs {
 		raw, err := read(ctx, p)
 		if err != nil {
@@ -154,6 +139,24 @@ func DetectUnmanaged(ctx context.Context, paths []string, read ReadFunc) (reason
 				reasons = append(reasons, p+" depends on "+surfacePagePackage+" "+pin.Spec)
 				break
 			}
+		}
+	}
+
+	// Supporting evidence, read only once a sign is found.
+	if len(reasons) == 0 {
+		return nil, errs
+	}
+	for _, p := range deploys {
+		raw, err := read(ctx, p)
+		if err != nil {
+			fail(err)
+			continue
+		}
+		var d struct {
+			Schema string `yaml:"schema"`
+		}
+		if yaml.Unmarshal(raw, &d) == nil && d.Schema == "fleet-deploy/v1" {
+			reasons = append(reasons, "and it is deployed: "+p+" is a fleet-deploy/v1 descriptor")
 		}
 	}
 	return reasons, errs

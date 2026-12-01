@@ -127,10 +127,20 @@ type deployFile struct {
 	} `yaml:"targets"`
 }
 
-// checkDeploy is deploy.stores: with a deploy.yaml, every target backs up surface.db and every
-// module store, <data>/modules/<id>/<id>.db, in a sqlite_backup preflight. A module's store is
-// known from its manifest (Surface's from the catalog, the app's own from its Go source), or
-// by a heuristic when its manifest cannot be read; the message says which.
+// CoreStores are the stores Surface's core keeps in every app's data directory, besides the
+// modules': surface.db (desk, settings), and the embedded agent's chat.db (the conversation
+// store) and agents/<app>/nanite.db (its Nanite state; the agent is named for the app). The
+// agent's two are written only once a model is configured, which the repository cannot show,
+// so they are always expected: fleet-install skips a file that is missing.
+func CoreStores(app string) []string {
+	return []string{"surface.db", "chat.db", "agents/" + app + "/nanite.db"}
+}
+
+// checkDeploy is deploy.stores: with a deploy.yaml, every target backs up Surface's core
+// stores (CoreStores) and every module store, <data>/modules/<id>/<id>.db, in a sqlite_backup
+// preflight. A module's store is known from its manifest (Surface's from the catalog, the
+// app's own from its Go source), or by a heuristic when its manifest cannot be read; the
+// message says which.
 func (c *checker) checkDeploy() {
 	p := c.nearest("deploy.yaml")
 	if p == "" {
@@ -147,7 +157,7 @@ func (c *checker) checkDeploy() {
 		c.add(CheckDeployStores, Error, "%s: %v", p, err)
 		return
 	}
-	stores := []string{"surface.db"}
+	stores := CoreStores(c.m.App)
 	var how []string
 	for _, r := range c.mods {
 		if r.Store {
@@ -157,7 +167,8 @@ func (c *checker) checkDeploy() {
 			how = append(how, r.Ref.ID+" from "+r.StoreHow)
 		}
 	}
-	src := "module stores from their manifests: Surface modules from the catalog (Surface " + c.surfaceV + ")"
+	src := "Surface core's surface.db, and its agent's chat.db and agents/" + c.m.App + "/nanite.db; " +
+		"module stores from their manifests: Surface modules from the catalog (Surface " + c.surfaceV + ")"
 	if len(how) > 0 {
 		src += "; " + strings.Join(how, "; ")
 	}
@@ -192,11 +203,12 @@ func (c *checker) checkDeploy() {
 }
 
 // backedUp reports whether one of the backed-up paths is the store: it ends with /<store>
-// (surface.db, or modules/<id>/<id>.db), and for surface.db is not a module's.
+// (surface.db, chat.db, agents/<app>/nanite.db or modules/<id>/<id>.db), and a store at the
+// top of the data directory is not one under modules/ or agents/.
 func backedUp(dbs []string, store string) bool {
 	for _, db := range dbs {
 		if db == store || strings.HasSuffix(db, "/"+store) {
-			if store == "surface.db" && strings.Contains(db, "/modules/") {
+			if !strings.Contains(store, "/") && (strings.Contains(db, "/modules/") || strings.Contains(db, "/agents/")) {
 				continue
 			}
 			return true

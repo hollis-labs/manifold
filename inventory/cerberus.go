@@ -31,7 +31,8 @@ const (
 	// home directory. They give each resource's command, so its binary's name.
 	CerberusProjectsEnv = "MANIFOLD_CERBERUS_PROJECTS"
 	// CerberusTagEnv is the resource tag that marks a Manifold app (default "surface"): a
-	// running resource with it that matches no app is listed as "no manifest".
+	// running resource with it that matches no app is asked for /api/version, and listed as
+	// "no manifest" when the answer shows a Surface app (a Surface Go version).
 	CerberusTagEnv = "MANIFOLD_CERBERUS_TAG"
 )
 
@@ -312,12 +313,17 @@ type planned struct {
 	inst Instance
 	// probe is false for an instance that is not asked (stopped, or no URL).
 	probe bool
+	// needSurface keeps the instance only when its /api/version shows a Surface app: a tagged
+	// resource that matches neither an app nor an unmanaged repository.
+	needSurface bool
 }
 
 // planInstances merges the Cerberus resources with the instances file: each resource that
-// matches an app (or that looks like an app and matches none) becomes an instance, unless an
-// entry of the instances file has its name or URL, which wins. The file's other entries are
-// added as they are.
+// matches an app becomes its instance, unless an entry of the instances file has its name or
+// URL, which wins; the file's other entries are added as they are. A running resource that
+// matches no app is listed as "no manifest" only when it is known to run a Surface app: it runs
+// an unmanaged repository (one with a Surface sign), or it carries the tag and its /api/version
+// reports a Surface Go version. Plain services are left out.
 func planInstances(res []Resource, file []InstanceConfig, apps []App, unmanaged []Unmanaged, tag string) []planned {
 	var out []planned
 	overridden := map[int]string{} // file entry -> resource id
@@ -336,16 +342,23 @@ func planInstances(res []Resource, file []InstanceConfig, apps []App, unmanaged 
 		}
 		ai, why := matchResource(r, apps)
 		inst := Instance{Name: r.ID, URL: o, Source: SourceCerberus, Resource: r.ID, ResourceStatus: r.Status}
+		needSurface := false
 		if ai >= 0 {
 			inst.App, inst.MatchedBy = apps[ai].Key, why
 		} else {
 			repo := unmanagedRepo(r, unmanaged)
-			if r.Status != "running" || (!contains(r.Tags, tag) && repo == "") {
-				continue // not an app, or not running: nothing to say
+			switch {
+			case r.Status != "running":
+				continue // only running resources without a manifest are listed
+			case repo != "":
+			case contains(r.Tags, tag) && o != "":
+				needSurface = true
+			default:
+				continue // not known to be a Surface app
 			}
 			inst.App, inst.NoManifest, inst.UnmanagedRepo = r.ID, true, repo
 		}
-		p := planned{inst: inst}
+		p := planned{inst: inst, needSurface: needSurface}
 		switch {
 		case r.Status != "" && r.Status != "running":
 			p.inst.Status = "stopped"

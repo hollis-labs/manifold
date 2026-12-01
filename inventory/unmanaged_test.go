@@ -35,10 +35,14 @@ func TestDetectUnmanaged(t *testing.T) {
 			"cmd/x/main.go":   surfaceMain,
 			"cmd/x/x_test.go": "package main",
 		}, "go.mod requires github.com/hollis-labs/surface v0.28.1, and cmd/x/main.go (package main) imports github.com/hollis-labs/surface/app"},
-		{"substrate in go.mod and a cmd file importing surface/app", map[string]string{
-			"go.mod":       "module example.com/x\n\nrequire (\n\tgithub.com/hollis-labs/substrate v0.1.0\n)\n",
+		{"surface in a go.mod block and a cmd file importing surface/app", map[string]string{
+			"go.mod":       "module example.com/x\n\nrequire (\n\tgithub.com/hollis-labs/surface v0.28.1\n\tgithub.com/hollis-labs/substrate v0.1.0\n)\n",
 			"cmd/x/run.go": surfaceMain,
-		}, "requires github.com/hollis-labs/substrate v0.1.0, and cmd/x/run.go"},
+		}, "requires github.com/hollis-labs/surface v0.28.1, and cmd/x/run.go"},
+		{"substrate only: a service, not a Surface app", map[string]string{
+			"go.mod":       "module example.com/x\n\nrequire github.com/hollis-labs/substrate v0.1.0\n",
+			"cmd/x/run.go": surfaceMain,
+		}, ""},
 		{"surface in go.mod, no main that runs an app", map[string]string{
 			"go.mod":  "module example.com/x\n\nrequire github.com/hollis-labs/surface v0.28.1\n",
 			"main.go": "package main\n\nimport \"fmt\"\n\nfunc main() { fmt.Println() }\n",
@@ -54,9 +58,15 @@ func TestDetectUnmanaged(t *testing.T) {
 		{"folio from another preset", map[string]string{
 			".folio.yaml": "presets:\n  - id: go-service\n",
 		}, ""},
-		{"fleet-deploy descriptor", map[string]string{
+		{"a fleet-deploy descriptor alone: an ordinary service", map[string]string{
 			"deploy.yaml": "schema: fleet-deploy/v1\napp: x\n",
-		}, "deploy.yaml is a fleet-deploy/v1 descriptor"},
+			"go.mod":      "module example.com/x\n\nrequire github.com/hollis-labs/substrate v0.1.0\n",
+			"main.go":     "package main\n\nfunc main() {}\n",
+		}, ""},
+		{"a fleet-deploy descriptor supports a Surface sign", map[string]string{
+			"deploy.yaml":  "schema: fleet-deploy/v1\napp: x\n",
+			"package.json": `{"dependencies":{"@hollis-labs/surface-page":"0.28.1"}}`,
+		}, "package.json depends on @hollis-labs/surface-page 0.28.1\nand it is deployed: deploy.yaml is a fleet-deploy/v1 descriptor"},
 		{"another deploy.yaml", map[string]string{
 			"deploy.yaml": "schema: something-else\n",
 		}, ""},
@@ -94,12 +104,19 @@ func TestBuildUnmanagedAndCerberus(t *testing.T) {
 	f.add(gh+"/orgs/lab/repos?type=all&per_page=100", fakeResp{body: `[` +
 		`{"name":"surfaced","full_name":"lab/surfaced","default_branch":"main","html_url":"https://github.test/lab/surfaced"},` +
 		`{"name":"plain","full_name":"lab/plain","default_branch":"main"},` +
+		`{"name":"svc","full_name":"lab/svc","default_branch":"main"},` +
 		`{"name":"app","full_name":"lab/app","default_branch":"main"}]`})
 	f.repo("lab/surfaced", "main", deskSHA, []treeFile{
 		{"go.mod", "module example.com/surfaced\n\ngo 1.26.11\n\nrequire github.com/hollis-labs/surface v0.28.1\n"},
 		{"cmd/surfaced/main.go", surfaceMain},
 	})
 	f.repo("lab/plain", "main", otherSHA, []treeFile{{"README.md", "nothing here"}, {"go.mod", "module example.com/plain\n"}})
+	// lab/svc: an ordinary deployed service, not a desk app.
+	f.repo("lab/svc", "main", "4444444444444444444444444444444444444444", []treeFile{
+		{"deploy.yaml", "schema: fleet-deploy/v1\napp: svc\n"},
+		{"go.mod", "module example.com/svc\n\nrequire github.com/hollis-labs/substrate v0.1.0\n"},
+		{"cmd/svc/main.go", "package main\n\nfunc main() {}\n"},
+	})
 	f.repo("lab/app", "main", surfSHA, []treeFile{
 		{"cmd/app/manifold.yaml", "app: app\nmodules:\n  core: none\n  reason: test\n  add: [app]\n"},
 		{"go.mod", "module example.com/app\n"},
@@ -109,7 +126,8 @@ func TestBuildUnmanagedAndCerberus(t *testing.T) {
 	f.json(gh+"/repos/lab/app/actions/runs?branch=main&per_page=1", map[string]any{"workflow_runs": []any{}})
 	f.add(gh+"/repos/lab/app/pulls?state=open&per_page=100", fakeResp{body: `[]`})
 	f.add("http://127.0.0.1:8400/api/version", fakeResp{body: `{"app_revision":"` + surfSHA + `"}`})
-	f.add("http://127.0.0.1:8401/api/version", fakeResp{body: `{"app_revision":"x"}`})
+	f.add("http://127.0.0.1:8401/api/version", fakeResp{body: `{"app_revision":"x","surface_go_version":"v0.28.1"}`})
+	f.add("http://127.0.0.1:8403/api/version", fakeResp{body: `{"version":"1.0"}`})
 	f.add("http://127.0.0.1:8402/api/version", fakeResp{status: 401})
 
 	cfg := testConfig(t, f)
@@ -133,6 +151,8 @@ func TestBuildUnmanagedAndCerberus(t *testing.T) {
 			{ID: "surfaced-svc", Status: "running", URL: "http://127.0.0.1:8402", Binary: "surfaced"},
 			{ID: "stray-stopped", Status: "stopped", Tags: []string{"surface"}},
 			{ID: "llama", Status: "running", URL: "http://127.0.0.1:8499"},
+			{ID: "svc", Status: "running", URL: "http://127.0.0.1:8498", Binary: "svc"},
+			{ID: "tagged-service", Status: "running", URL: "http://127.0.0.1:8403", Tags: []string{"surface"}},
 		}}, nil
 	}
 	inv, err := Build(context.Background(), cfg)
@@ -154,7 +174,7 @@ func TestBuildUnmanagedAndCerberus(t *testing.T) {
 		got[in.Name] = in
 	}
 	if len(got) != 4 {
-		t.Errorf("instances (llama is not an app, stray-stopped is not running): %+v", inv.Instances)
+		t.Errorf("instances (llama and svc are plain services, tagged-service answers as no Surface app, stray-stopped is not running): %+v", inv.Instances)
 	}
 	if in := got["app-svc"]; !in.Matched || in.Status != "ok" || in.AtHead == nil || !*in.AtHead || in.Source != SourceCerberus || in.MatchedBy != "deploy.yaml restarts resource app-svc" {
 		t.Errorf("app-svc: %+v", in)

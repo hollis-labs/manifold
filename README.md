@@ -26,10 +26,11 @@ A Surface desk app on Surface v0.27.3: a Go server (`github.com/hollis-labs/surf
 - **Shape** (a column of Apps, and the findings in App): each app's conformance, `manifold check` run on the
   files read over the GitHub API: `ok`, `warn` or `error`, with every finding's check id and message.
   `generated.current` is not run there (it needs a clone and the Go toolchain); the app's CI runs it.
-- **Unmanaged** (under Apps): repositories that look like Manifold apps but have no manifest, each with why
-  (Surface or Substrate in go.mod and a main package importing `github.com/hollis-labs/surface/app`; a
-  `.folio.yaml` from a `surface-*` or `manifold-*` preset; a `fleet-deploy/v1` deploy.yaml; a package.json
-  depending on `@hollis-labs/surface-page`), and running Cerberus apps with no manifest.
+- **Unmanaged** (under Apps): repositories that look like Manifold apps but have no manifest, each with why.
+  The signs are Surface's: Surface in go.mod and a main package importing `github.com/hollis-labs/surface/app`;
+  a `.folio.yaml` from a `surface-*` or `manifold-*` preset; a package.json depending on
+  `@hollis-labs/surface-page`. A `fleet-deploy/v1` deploy.yaml is listed as supporting evidence after a sign,
+  never alone: ordinary services deploy the same way. Running Cerberus apps with no manifest are listed too.
 - **CLI**: `manifold apps [--json]`, `manifold drift [--json]`, `manifold generate [-f path]` and
   `manifold check [-f path] [--json] [--no-generate]`.
 - **Apps are found by their manifest**: `manifold.yaml` (preferred), or `surface.yaml` for an app that has
@@ -72,8 +73,10 @@ asked for `/api/version` with a 5 s timeout.
 With neither Cerberus setting, no resources are read. A resource is an app's instance when a target of the
 app's deploy.yaml restarts it (`restart: [{via: cerberus, resource: <id>}]`), else when it runs a binary the
 deploy.yaml installs (or one named for the app), else when its id is the deploy.yaml app or the app's id. A
-running resource with the tag, or one that runs an unmanaged repository's binary, that matches no app is
-listed as "no manifest". An entry of the instances file with a resource's name or URL replaces it.
+running resource that matches no app is listed as "no manifest" only when it is known to run a Surface app:
+its binary or id is an unmanaged repository's name, or it has the tag and its `/api/version` reports a
+Surface Go version. Plain services are left out. An entry of the instances file with a resource's name or
+URL replaces it.
 
 ## Conformance: `manifold check`
 
@@ -93,12 +96,16 @@ else `cmd/*/surface.yaml`, or `-f`). It exits 1 when a check finds an error; war
 | `web.entry` | an app module with views has no `modules/<id>/web/index.tsx` | it names its page with `web:` |
 | `generated.current` | generating again (into a scratch copy) changes a committed file | the files come from surface.yaml, not manifold.yaml |
 | `pins.exact` | an npm range, or the Go module, the npm packages and the ui.lock.json ref on different versions | every pin is a pre-release; go.mod replaces Surface |
-| `deploy.stores` | a deploy.yaml target does not back up `surface.db` or a module store (`modules/<id>/<id>.db`) in a `sqlite_backup` preflight | |
+| `deploy.stores` | a deploy.yaml target does not back up, in a `sqlite_backup` preflight, Surface's `surface.db`, the embedded agent's `chat.db` and `agents/<app>/nanite.db` (expected always: the repository cannot show whether a model is configured, and fleet-install skips a missing file), or a module store (`modules/<id>/<id>.db`) | |
 | `kinds.core` | | a core module declares no item kind (`Manifest.Kinds`, not released yet) |
 
 Views and stores come from module manifests: Surface's from the catalog (`catalog/surface_modules.json`), the
 app's own read from their Go source; a module whose manifest is not literals has unknown views, and a store
 when it has `migrations/*.sql`.
+
+Known limit: Surface's modules are described as they are at the Surface version Manifold pins (the
+catalog), not at the version each app pins. An app on an older Surface whose module has since gained or
+lost a view or a store is checked against the newer description.
 
 The library is `inventory/` (`github.com/hollis-labs/manifold/inventory`), importable on its own.
 `MANIFOLD_LIVE=1 go test ./inventory -run Live` (`make live`) runs it against GitHub for real.

@@ -82,6 +82,8 @@ targets:
     binary: desk
     preflight:
       - {kind: sqlite_backup, db: ~/.local/share/surface/desk/surface.db, dest: "{backup_dir}/surface.db"}
+      - {kind: sqlite_backup, db: ~/.local/share/surface/desk/chat.db, dest: "{backup_dir}/chat.db"}
+      - {kind: sqlite_backup, db: ~/.local/share/surface/desk/agents/desk/nanite.db, dest: "{backup_dir}/agents-desk-nanite.db"}
       - {kind: sqlite_backup, db: ~/.local/share/surface/desk/modules/notes/notes.db, dest: "{backup_dir}/notes.db"}
       - {kind: sqlite_backup, db: ~/.local/share/surface/desk/modules/desk/desk.db, dest: "{backup_dir}/desk.db"}
 `
@@ -151,7 +153,7 @@ func TestGoodApp(t *testing.T) {
 			t.Errorf("%s: %v", id, results(r, id))
 		}
 	}
-	if got := results(r, CheckDeployStores); len(got) != 1 || !strings.Contains(got[0], "surface.db, modules/notes/notes.db, modules/desk/desk.db") ||
+	if got := results(r, CheckDeployStores); len(got) != 1 || !strings.Contains(got[0], "surface.db, chat.db, agents/desk/nanite.db, modules/notes/notes.db, modules/desk/desk.db") ||
 		!strings.Contains(got[0], "desk from its manifest (Go source)") {
 		t.Errorf("deploy.stores: %v", got)
 	}
@@ -208,6 +210,8 @@ func TestFailingFixtures(t *testing.T) {
 		}, CheckPins, Warn, "not a release"},
 		{"a store not backed up", replace("deploy.yaml", "      - {kind: sqlite_backup, db: ~/.local/share/surface/desk/modules/desk/desk.db, dest: \"{backup_dir}/desk.db\"}\n", ""), CheckDeployStores, Error, "target linux-desk does not back up modules/desk/desk.db"},
 		{"surface.db not backed up", replace("deploy.yaml", "surface/desk/surface.db", "surface/desk/other.db"), CheckDeployStores, Error, "does not back up surface.db"},
+		{"the agent's chat.db not backed up", replace("deploy.yaml", "surface/desk/chat.db", "surface/desk/modules/chat/chat.db"), CheckDeployStores, Error, "does not back up chat.db"},
+		{"the agent's nanite.db not backed up", replace("deploy.yaml", "agents/desk/nanite.db", "agents/other/nanite.db"), CheckDeployStores, Error, "does not back up agents/desk/nanite.db"},
 		{"a store found by the heuristic", func(m memRepo) {
 			m["modules/desk/desk.go"] = "package desk\n"
 			m["modules/desk/migrations/0001_init.sql"] = "create table x(y);"

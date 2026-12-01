@@ -220,15 +220,17 @@ function Notes({ inv }: { inv: Inventory }) {
 /** Repositories that look like Manifold apps and have no manifest, and running Cerberus apps with
  * none: visible, never silently skipped. */
 function UnmanagedSection({ inv }: { inv: Inventory }) {
-  const repos = inv.unmanaged ?? []
+  // An inventory kept from before the detection has no list: say nothing rather than "none".
+  if (!inv.unmanaged) return null
+  const repos = inv.unmanaged
   const running = inv.instances.filter((i) => i.no_manifest)
-  if (repos.length === 0 && running.length === 0) return null
   return (
     <section className="flex min-w-0 flex-col gap-2">
       <SectionLabel>{`Unmanaged (${repos.length} repositories, ${running.length} running)`}</SectionLabel>
       <Text variant="meta" tone="muted">
-        They look like Manifold apps but have no manifest, so they get no drift, no shape and no plans. Add
-        cmd/&lt;app&gt;/manifold.yaml.
+        {repos.length === 0 && running.length === 0
+          ? "None: no repository with a Surface sign (Surface in go.mod and a main importing surface/app, a Surface preset's .folio.yaml, or @hollis-labs/surface-page) lacks a manifest, and no running Surface app lacks one."
+          : "They look like Manifold apps but have no manifest, so they get no drift, no shape and no plans. Add cmd/<app>/manifold.yaml."}
       </Text>
       {repos.length > 0 && (
         <ItemGroup density="dense">
