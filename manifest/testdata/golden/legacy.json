@@ -1,0 +1,32 @@
+{
+  "app": {
+    "Name": "legacy",
+    "Title": "Legacy",
+    "Addr": "127.0.0.1:8301",
+    "Auth": "off",
+    "Log": null,
+    "Modules": [
+      {
+        "ID": "notes",
+        "Import": "example.com/acme/modules/notes",
+        "Web": "modules/notes/web/index.tsx"
+      },
+      {
+        "ID": "files",
+        "Import": "github.com/hollis-labs/surface/modules/files",
+        "Web": "@surface/modules/files"
+      },
+      {
+        "ID": "ext",
+        "Import": "example.com/other/ext",
+        "Web": ""
+      }
+    ],
+    "Home": "",
+    "Menu": null,
+    "DevOnly": null
+  },
+  "warnings": [
+    "cmd/legacy/surface.yaml: surface.yaml is deprecated: describe the app in manifold.yaml beside it (its modules become `modules: {core: none, reason: ..., add: [...]}`, or take the core set with `core: default`)"
+  ]
+}

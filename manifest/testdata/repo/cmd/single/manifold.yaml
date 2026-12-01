@@ -1,0 +1,11 @@
+app: single
+auth: off
+reason: loopback only, one owner
+modules:
+  core: none
+  reason: single-purpose tool
+  add:
+    - planner
+    - {id: ext, import: example.com/other/ext, web: ../other/ext/web/index.tsx}
+    - {id: files, web: "@custom/files"}
+    - planner

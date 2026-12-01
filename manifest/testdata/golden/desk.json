@@ -1,0 +1,124 @@
+{
+  "app": {
+    "Name": "desk",
+    "Title": "Desk",
+    "Addr": "127.0.0.1:8300",
+    "Auth": "identity",
+    "Log": {
+      "format": "json",
+      "level": "debug"
+    },
+    "Modules": [
+      {
+        "ID": "files",
+        "Import": "github.com/hollis-labs/surface/modules/files",
+        "Web": "@surface/modules/files"
+      },
+      {
+        "ID": "viewer",
+        "Import": "github.com/hollis-labs/surface/modules/viewer",
+        "Web": "@surface/modules/viewer"
+      },
+      {
+        "ID": "notes",
+        "Import": "example.com/acme/modules/notes",
+        "Web": "modules/notes/web/index.tsx"
+      },
+      {
+        "ID": "drafts",
+        "Import": "github.com/hollis-labs/surface/modules/drafts",
+        "Web": "@surface/modules/drafts"
+      },
+      {
+        "ID": "scratch",
+        "Import": "github.com/hollis-labs/surface/modules/scratch",
+        "Web": ""
+      },
+      {
+        "ID": "diagram",
+        "Import": "github.com/hollis-labs/surface/modules/diagram",
+        "Web": "@surface/modules/diagram"
+      },
+      {
+        "ID": "browser",
+        "Import": "github.com/hollis-labs/surface/modules/browser",
+        "Web": "@surface/modules/browser"
+      },
+      {
+        "ID": "align",
+        "Import": "github.com/hollis-labs/surface/modules/align",
+        "Web": "@surface/modules/align"
+      },
+      {
+        "ID": "trackers",
+        "Import": "github.com/hollis-labs/surface/modules/trackers",
+        "Web": "@surface/modules/trackers"
+      },
+      {
+        "ID": "planner",
+        "Import": "example.com/acme/modules/planner",
+        "Web": ""
+      },
+      {
+        "ID": "ops",
+        "Import": "github.com/hollis-labs/surface/modules/ops",
+        "Web": "@surface/modules/ops"
+      }
+    ],
+    "Home": "planner",
+    "Menu": {
+      "Groups": [
+        {
+          "id": "plan",
+          "title": "Plan",
+          "order": 10
+        },
+        {
+          "id": "later",
+          "title": "Later",
+          "parent": "plan",
+          "order": 20
+        }
+      ],
+      "Items": [
+        {
+          "view": "planner",
+          "group": "plan",
+          "order": 10
+        },
+        {
+          "view": "notes",
+          "order": 0,
+          "hidden": true
+        },
+        {
+          "view": "ops.board",
+          "group": "later",
+          "order": 0,
+          "title": "Board"
+        }
+      ],
+      "Pins": [
+        {
+          "view": "align",
+          "icon": "target",
+          "label": "Align"
+        },
+        {
+          "view": "planner",
+          "args": {
+            "mode": "week"
+          },
+          "icon": "calendar",
+          "label": "This week"
+        }
+      ]
+    },
+    "DevOnly": [
+      "surface.gallery"
+    ]
+  },
+  "warnings": [
+    "core module capture is not available yet, so it is skipped (frag becomes capture in a later phase of the move)"
+  ]
+}

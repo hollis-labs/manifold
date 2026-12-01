@@ -2,9 +2,9 @@ package inventory
 
 import "time"
 
-// Kinds of a surface.yaml found in a repository.
+// Kinds of an app manifest found in a repository.
 const (
-	// KindApp is a Manifold app: a repository's surface.yaml.
+	// KindApp is a Manifold app: a repository's manifold.yaml or surface.yaml.
 	KindApp = "app"
 	// KindFrameworkExample is a surface.yaml inside the framework itself (hollis-labs/surface's
 	// examples/demo): a preset for CI and development, not an app anyone runs.
@@ -68,11 +68,11 @@ type RepoStatus struct {
 	Error   string   `json:"error,omitempty"`
 }
 
-// App is one surface.yaml and what its repository pins.
+// App is one app manifest (manifold.yaml, or surface.yaml) and what its repository pins.
 type App struct {
-	// ID is the app's name from surface.yaml ("basalisk").
+	// ID is the app's name from its manifest ("basalisk").
 	ID string `json:"id"`
-	// Key is unique across the inventory: "<owner>/<repo>:<path of surface.yaml>".
+	// Key is unique across the inventory: "<owner>/<repo>:<path of the manifest>".
 	Key           string `json:"key"`
 	Kind          string `json:"kind"`
 	Repo          string `json:"repo"`
@@ -82,6 +82,12 @@ type App struct {
 	DefaultBranch string `json:"default_branch"`
 	HeadSHA       string `json:"head_sha"`
 	Path          string `json:"path"`
+	// Manifest is the file that describes the app: "manifold.yaml", or "surface.yaml" for an
+	// app that has not moved to manifold.yaml yet.
+	Manifest string `json:"manifest"`
+	// SurfaceYAML is the surface.yaml kept beside a manifold.yaml during the move (its path),
+	// which tools that have not moved yet still read; "" when there is none.
+	SurfaceYAML string `json:"surface_yaml,omitempty"`
 
 	Title   string   `json:"title,omitempty"`
 	Addr    string   `json:"addr,omitempty"`
@@ -102,7 +108,8 @@ type App struct {
 	Errors    []string   `json:"errors,omitempty"`
 }
 
-// Module is one entry under modules: in surface.yaml.
+// Module is one module of the app: an entry under surface.yaml's modules:, or one of a
+// manifold.yaml's expanded module set.
 type Module struct {
 	ID     string `json:"id"`
 	Import string `json:"import,omitempty"`

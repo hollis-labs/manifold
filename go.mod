@@ -2,12 +2,13 @@ module github.com/hollis-labs/manifold
 
 go 1.26.11
 
-require github.com/hollis-labs/surface v0.28.1
+require github.com/hollis-labs/surface v0.28.5
 
 require (
-	github.com/hollis-labs/substrate v0.1.1-0.20261129211305-786189ce2e4c
+	github.com/hollis-labs/substrate v0.1.1-0.20261130200758-147f32dc0b5f
 	github.com/hollis-labs/substrate/folio v0.0.0-20261129211305-786189ce2e4c
-	github.com/hollis-labs/surface/scaffolding v0.0.0-20261201033928-0ceb8e2e63fd
+	github.com/hollis-labs/surface/scaffolding v0.0.0-20261201144731-8246b94db04c
+	github.com/santhosh-tekuri/jsonschema/v6 v6.0.2
 	golang.org/x/mod v0.42.0
 	gopkg.in/yaml.v3 v3.0.1
 )
@@ -53,7 +54,7 @@ require (
 	github.com/hollis-labs/libs/security/redact v0.2.0 // indirect
 	github.com/hollis-labs/libs/security/secrets v0.1.0 // indirect
 	github.com/hollis-labs/libs/ui/ui-go v0.5.0 // indirect
-	github.com/hollis-labs/nanite v0.19.0 // indirect
+	github.com/hollis-labs/nanite v0.20.0 // indirect
 	github.com/inconshreveable/mousetrap v1.1.0 // indirect
 	github.com/invopop/jsonschema v0.14.0 // indirect
 	github.com/jackc/pgpassfile v1.0.0 // indirect
@@ -70,7 +71,6 @@ require (
 	github.com/philhofer/fwd v1.2.0 // indirect
 	github.com/pressly/goose/v3 v3.29.0 // indirect
 	github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec // indirect
-	github.com/santhosh-tekuri/jsonschema/v6 v6.0.2 // indirect
 	github.com/segmentio/asm v1.2.1 // indirect
 	github.com/segmentio/encoding v0.5.4 // indirect
 	github.com/sethvargo/go-retry v0.5.0 // indirect

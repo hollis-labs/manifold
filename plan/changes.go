@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/hollis-labs/manifold/inventory"
+	"github.com/hollis-labs/manifold/manifest"
 )
 
 // ErrBadInput is a request that cannot become a plan (400).
@@ -30,7 +31,9 @@ func badf(format string, a ...any) error {
 }
 
 // Normalize checks changes against the app and the current line and fills in what was left
-// to the defaults (set_line's versions). It refuses a downgrade.
+// to the defaults (set_line's versions). It refuses a downgrade. For an app that has moved to
+// manifold.yaml it allows set_line only, and only while a surface.yaml beside it is what the
+// app's own generate step reads (generateManifest).
 func Normalize(app inventory.App, line inventory.Line, changes []Change) ([]Change, error) {
 	if len(changes) == 0 {
 		return nil, badf("changes is empty")
@@ -43,6 +46,10 @@ func Normalize(app inventory.App, line inventory.Line, changes []Change) ([]Chan
 	}
 	if app.HeadSHA == "" {
 		return nil, badf("%s: the inventory has no head commit for %s", app.Key, app.Repo)
+	}
+	movedToManifold := app.Manifest == manifest.FileName
+	if movedToManifold && app.SurfaceYAML == "" {
+		return nil, badf("%s is described by manifold.yaml alone: plans still edit and generate from surface.yaml, and do not read manifold.yaml yet", app.Key)
 	}
 	present := map[string]bool{}
 	for _, m := range app.Modules {
@@ -65,6 +72,9 @@ func Normalize(app inventory.App, line inventory.Line, changes []Change) ([]Chan
 			}
 			out = append(out, n)
 		case KindAddModule, KindRemoveModule:
+			if movedToManifold {
+				return nil, badf("%s: %s is described by manifold.yaml, which plans do not edit yet; edit its modules by hand", where, app.ID)
+			}
 			id := strings.TrimSpace(c.Module)
 			if !moduleIDRe.MatchString(id) {
 				return nil, badf("%s: module %q is not a module id (lower case letters, digits and -, starting with a letter)", where, c.Module)
@@ -82,6 +92,9 @@ func Normalize(app inventory.App, line inventory.Line, changes []Change) ([]Chan
 			}
 			out = append(out, Change{Kind: c.Kind, Module: id})
 		case KindSetField:
+			if movedToManifold {
+				return nil, badf("%s: %s is described by manifold.yaml, which plans do not edit yet; edit it by hand", where, app.ID)
+			}
 			f := strings.TrimSpace(c.Field)
 			if f != "title" && f != "addr" {
 				return nil, badf("%s: field %q: only title and addr can be set", where, c.Field)
@@ -200,4 +213,14 @@ func Describe(c Change) string {
 		return "set " + c.Field + " to " + strconv.Quote(c.Value)
 	}
 	return c.Kind
+}
+
+// generateManifest is the manifest a plan's edit and generate steps read: the app's
+// surface.yaml, which for an app that has moved to manifold.yaml is the one kept beside it
+// during the move (Normalize refuses such an app without one).
+func generateManifest(app inventory.App) string {
+	if app.Manifest == manifest.FileName && app.SurfaceYAML != "" {
+		return app.SurfaceYAML
+	}
+	return app.Path
 }

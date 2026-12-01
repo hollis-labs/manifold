@@ -116,7 +116,7 @@ func newFakeWeb(t *testing.T) *fakeWeb {
 		header: map[string]string{"Link": `<` + gh + `/orgs/acme/repos?type=all&per_page=100&page=2>; rel="next"`},
 	})
 	f.add(gh+"/orgs/acme/repos?type=all&per_page=100&page=2", fakeResp{
-		body: `[{"name":"old","full_name":"acme/old","archived":true,"default_branch":"main"},{"name":"tools","full_name":"acme/tools","default_branch":"trunk"}]`,
+		body: `[{"name":"old","full_name":"acme/old","archived":true,"default_branch":"main"},{"name":"tools","full_name":"acme/tools","default_branch":"trunk"},{"name":"studio","full_name":"acme/studio","default_branch":"main"}]`,
 	})
 	f.add(gh+"/orgs/hollis-labs/repos?type=all&per_page=100", fakeResp{
 		body: `[{"name":"surface","full_name":"hollis-labs/surface","default_branch":"main","html_url":"https://github.test/hollis-labs/surface"}]`,
@@ -147,6 +147,17 @@ func newFakeWeb(t *testing.T) *fakeWeb {
 	// acme/old is archived and has no manifest; acme/tools has another tool's surface.yaml.
 	f.repo("acme/old", "main", otherSHA, []treeFile{{"README.md", "old"}})
 	f.repo("acme/tools", "trunk", otherSHA, []treeFile{{"catalog/surface.yaml", read("not-a-manifest.surface.yaml")}})
+
+	// acme/studio: an app that has moved to manifold.yaml (the core set, less terminal, plus its
+	// own studio module) and keeps its surface.yaml beside it during the move.
+	f.repo("acme/studio", "main", otherSHA, []treeFile{
+		{"cmd/studio/manifold.yaml", "app: studio\ntitle: Studio\nmodules:\n  add: [studio]\n  remove: [{id: terminal, reason: not a developer app}]\n"},
+		{"cmd/studio/surface.yaml", "app: studio\nmodules: [studio]\n"},
+		{"go.mod", "module example.com/studio\n\ngo 1.26.11\n"},
+		{"modules/studio/studio.go", "package studio"},
+	})
+	f.json(gh+"/repos/acme/studio/actions/runs?branch=main&per_page=1", map[string]any{"workflow_runs": []any{}})
+	f.add(gh+"/repos/acme/studio/pulls?state=open&per_page=100", fakeResp{body: `[]`})
 
 	// hollis-labs/surface: the framework, with its demo and a preset that is skipped.
 	f.repo("hollis-labs/surface", "main", surfSHA, []treeFile{
@@ -205,7 +216,7 @@ func TestBuild(t *testing.T) {
 		t.Errorf("line: %+v", l)
 	}
 
-	if len(inv.Repos) != 5 {
+	if len(inv.Repos) != 6 {
 		t.Fatalf("repos: %+v", inv.Repos)
 	}
 	byRepo := map[string]RepoStatus{}
@@ -225,14 +236,32 @@ func TestBuild(t *testing.T) {
 		t.Errorf("the preset's surface.yaml was not skipped: %+v", r)
 	}
 
-	if len(inv.Apps) != 2 {
+	if len(inv.Apps) != 3 {
 		t.Fatalf("apps: %d", len(inv.Apps))
+	}
+	if r := byRepo["acme/studio"]; r.Manifests != 1 || len(r.Ignored) != 0 {
+		t.Errorf("a manifold.yaml with a surface.yaml beside it is one app: %+v", r)
+	}
+	studio, ok := inv.Find("studio")
+	if !ok {
+		t.Fatal("studio not found")
+	}
+	if studio.Key != "acme/studio:cmd/studio/manifold.yaml" || studio.Manifest != "manifold.yaml" || studio.SurfaceYAML != "cmd/studio/surface.yaml" || studio.Title != "Studio" || len(studio.Errors) != 0 {
+		t.Errorf("studio: %+v", studio)
+	}
+	var studioMods []string
+	for _, m := range studio.Modules {
+		studioMods = append(studioMods, m.ID+":"+m.Source)
+	}
+	// The core set less terminal (capture is not available yet), then the app's own module.
+	if got := strings.Join(studioMods, " "); got != "files:surface viewer:surface notes:surface drafts:surface scratch:surface diagram:surface browser:surface align:surface trackers:surface studio:local" {
+		t.Errorf("studio modules: %s", got)
 	}
 	desk, ok := inv.Find("desk")
 	if !ok {
 		t.Fatal("desk not found")
 	}
-	if desk.Key != "acme/desk:cmd/desk/surface.yaml" || desk.Kind != KindApp || !desk.Private || desk.HeadSHA != deskSHA || desk.Title != "Desk" {
+	if desk.Key != "acme/desk:cmd/desk/surface.yaml" || desk.Manifest != "surface.yaml" || desk.SurfaceYAML != "" || desk.Kind != KindApp || !desk.Private || desk.HeadSHA != deskSHA || desk.Title != "Desk" {
 		t.Errorf("desk: %+v", desk)
 	}
 	sources := map[string]string{}

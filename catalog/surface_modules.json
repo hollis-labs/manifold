@@ -1,5 +1,5 @@
 {
-  "surface": "v0.28.1",
+  "surface": "v0.28.5",
   "modules": [
     {
       "id": "align",
@@ -76,7 +76,7 @@
     {
       "id": "approvals",
       "title": "Approvals",
-      "about": "Gatecrasher's approvals as cards: what an agent or a service asks the owner to allow, decided where it is shown.",
+      "about": "Gatecrasher's approvals as cards: what an agent or a service asks the owner to allow, decided where it is shown. A review batch is one card, each item approved, edited or rejected on its own. An app embedding Surface may set SURFACE_APPROVALS_URL and SURFACE_APPROVALS_KEY_FILE in the environment instead of the two settings (used only while a setting is empty).",
       "package": "github.com/hollis-labs/surface/modules/approvals",
       "views": [],
       "commands": [],
@@ -275,8 +275,44 @@
         {
           "key": "reader",
           "title": "Open pages in reader mode"
+        },
+        {
+          "key": "helper",
+          "title": "Default browser helper"
+        },
+        {
+          "key": "chromium_origins",
+          "title": "Sites to open in Chromium"
+        },
+        {
+          "key": "chromium_features",
+          "title": "Prefer Chromium browser features"
+        },
+        {
+          "key": "linux_browser",
+          "title": "Browser presentation on Linux"
+        },
+        {
+          "key": "helper_fallback",
+          "title": "Fallback when a helper is unavailable"
         }
       ]
+    },
+    {
+      "id": "browserlive",
+      "title": "Live Browser",
+      "about": "Watch an agent browser and explicitly take or release control.",
+      "package": "github.com/hollis-labs/surface/modules/browserlive",
+      "views": [
+        {
+          "id": "browserlive",
+          "title": "Live Browser",
+          "menu": true
+        }
+      ],
+      "commands": [],
+      "tools": [],
+      "settings": []
     },
     {
       "id": "builder",

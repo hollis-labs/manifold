@@ -1,0 +1,26 @@
+# A general desk app: the core set, less terminal, plus its own planner and a shared ops.
+app: desk
+title: Desk
+addr: 127.0.0.1:8300
+auth: identity
+home: planner
+modules:
+  core: default
+  add:
+    - planner
+    - id: ops
+  remove:
+    - {id: terminal, reason: not a developer app}
+menu:
+  groups:
+    - {id: plan, title: Plan, order: 10}
+    - {id: later, title: Later, parent: plan, order: 20}
+  items:
+    - {view: planner, group: plan, order: 10}
+    - {view: notes, hidden: true}
+    - {view: ops.board, group: later, title: Board}
+  pins:
+    - {view: align, icon: target, label: Align}
+    - {view: planner, args: {mode: week}, icon: calendar, label: This week}
+dev_only: [surface.gallery]
+log: {level: debug, format: json}

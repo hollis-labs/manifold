@@ -1,0 +1,60 @@
+{
+  "app": {
+    "Name": "nocapture",
+    "Title": "",
+    "Addr": "",
+    "Auth": "off",
+    "Log": null,
+    "Modules": [
+      {
+        "ID": "files",
+        "Import": "github.com/hollis-labs/surface/modules/files",
+        "Web": "@surface/modules/files"
+      },
+      {
+        "ID": "viewer",
+        "Import": "github.com/hollis-labs/surface/modules/viewer",
+        "Web": "@surface/modules/viewer"
+      },
+      {
+        "ID": "notes",
+        "Import": "example.com/acme/modules/notes",
+        "Web": "modules/notes/web/index.tsx"
+      },
+      {
+        "ID": "drafts",
+        "Import": "github.com/hollis-labs/surface/modules/drafts",
+        "Web": "@surface/modules/drafts"
+      },
+      {
+        "ID": "scratch",
+        "Import": "github.com/hollis-labs/surface/modules/scratch",
+        "Web": ""
+      },
+      {
+        "ID": "diagram",
+        "Import": "github.com/hollis-labs/surface/modules/diagram",
+        "Web": "@surface/modules/diagram"
+      },
+      {
+        "ID": "terminal",
+        "Import": "github.com/hollis-labs/surface/modules/terminal",
+        "Web": "@surface/modules/terminal"
+      },
+      {
+        "ID": "align",
+        "Import": "github.com/hollis-labs/surface/modules/align",
+        "Web": "@surface/modules/align"
+      },
+      {
+        "ID": "trackers",
+        "Import": "github.com/hollis-labs/surface/modules/trackers",
+        "Web": "@surface/modules/trackers"
+      }
+    ],
+    "Home": "",
+    "Menu": null,
+    "DevOnly": null
+  },
+  "warnings": null
+}
