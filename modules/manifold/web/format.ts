@@ -1,5 +1,16 @@
 import type { BadgeTone } from "@/components/ui/badge"
-import type { App, Change, CheckStatus, CIRun, Drift, Instance, PlanStatus, StepStatus, ToolLevel } from "./types"
+import type {
+  App,
+  Change,
+  CheckStatus,
+  CIRun,
+  Drift,
+  Instance,
+  PlanStatus,
+  ShapeStatus,
+  StepStatus,
+  ToolLevel,
+} from "./types"
 
 export function driftTone(status: Drift["status"]): BadgeTone {
   switch (status) {
@@ -56,10 +67,25 @@ export function instanceTone(i: Instance): BadgeTone {
       return i.at_head === false || i.version?.app_modified ? "warning" : "success"
     case "unauthorized":
       return "attention"
+    case "stopped":
     case "signed-in":
       return "neutral"
     default:
       return "destructive"
+  }
+}
+
+/** An app's shape (manifold check): ok, warn or error. */
+export function shapeTone(status?: ShapeStatus): BadgeTone {
+  switch (status) {
+    case "ok":
+      return "success"
+    case "warn":
+      return "warning"
+    case "error":
+      return "destructive"
+    default:
+      return "neutral"
   }
 }
 

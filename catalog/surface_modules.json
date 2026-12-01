@@ -71,7 +71,8 @@
           "description": "Stage file copy/move/reference items into a Drop Pad (creating or updating items for the owner to review and execute)."
         }
       ],
-      "settings": []
+      "settings": [],
+      "store": true
     },
     {
       "id": "approvals",
@@ -96,7 +97,8 @@
           "key": "key_file",
           "title": "Owner key file"
         }
-      ]
+      ],
+      "store": true
     },
     {
       "id": "assist",
@@ -215,7 +217,8 @@
           "key": "owner_name",
           "title": "Your name"
         }
-      ]
+      ],
+      "store": true
     },
     {
       "id": "browser",
@@ -373,7 +376,8 @@
           "description": "Delete a flow, its versions and its layout. Its reflexes stay (agent_reflex_delete removes them)."
         }
       ],
-      "settings": []
+      "settings": [],
+      "store": true
     },
     {
       "id": "chat",
@@ -566,7 +570,8 @@
           "key": "github_token_file",
           "title": "GitHub token file"
         }
-      ]
+      ],
+      "store": true
     },
     {
       "id": "diagram",
@@ -626,7 +631,8 @@
           "key": "tether_token_file",
           "title": "Tether token file"
         }
-      ]
+      ],
+      "store": true
     },
     {
       "id": "drafts",
@@ -723,7 +729,8 @@
           "key": "tether_token_file",
           "title": "Tether token file"
         }
-      ]
+      ],
+      "store": true
     },
     {
       "id": "files",
@@ -812,7 +819,8 @@
           "key": "remotes",
           "title": "Remote folders"
         }
-      ]
+      ],
+      "store": true
     },
     {
       "id": "frag",
@@ -873,7 +881,8 @@
           "key": "preview",
           "title": "Show the capture rendered"
         }
-      ]
+      ],
+      "store": true
     },
     {
       "id": "inbox",
@@ -1148,7 +1157,8 @@
           "key": "tether_token_file",
           "title": "Tether token file"
         }
-      ]
+      ],
+      "store": true
     },
     {
       "id": "projects",
@@ -1184,7 +1194,8 @@
           "description": "Make a project current by hand (\"\" for none), when the work is on it but no window says so. A window that selects another project moves it again."
         }
       ],
-      "settings": []
+      "settings": [],
+      "store": true
     },
     {
       "id": "reader",
@@ -1240,7 +1251,8 @@
           "key": "refresh_minutes",
           "title": "Fetch feeds every (minutes)"
         }
-      ]
+      ],
+      "store": true
     },
     {
       "id": "registry",
@@ -1345,7 +1357,8 @@
           "key": "tether_token_file",
           "title": "Tether token file"
         }
-      ]
+      ],
+      "store": true
     },
     {
       "id": "terminal",
@@ -1912,7 +1925,8 @@
           "description": "Delete a tracker item by id."
         }
       ],
-      "settings": []
+      "settings": [],
+      "store": true
     },
     {
       "id": "usage",
@@ -2136,7 +2150,8 @@
           "key": "tether_token_file",
           "title": "Tether token file"
         }
-      ]
+      ],
+      "store": true
     },
     {
       "id": "workbench",
@@ -2302,7 +2317,8 @@
           "description": "Create a workflow draft or replace a brief at its current revision. Supply all content fields; edits return to draft. Review requires all actor steps and acceptance checks. Only the owner marks ready."
         }
       ],
-      "settings": []
+      "settings": [],
+      "store": true
     }
   ]
 }

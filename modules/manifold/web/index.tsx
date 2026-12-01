@@ -24,10 +24,12 @@ import {
   AppTitle,
   DriftBadge,
   freshness,
+  instanceSource,
   Loading,
   lineItems,
   RefreshProblem,
   refreshAction,
+  ShapeBadge,
 } from "./detail"
 import { ciText, ciTone, instanceText, instanceTone, npmText, shortVersion } from "./format"
 import { NewAppView, newAppAction } from "./new"
@@ -78,6 +80,7 @@ function AppsTable({ apps, onSelect }: { apps: App[]; onSelect: (app: App, e: Mo
           <TableHead>Surface go / npm / lock</TableHead>
           <TableHead>Substrate</TableHead>
           <TableHead>Drift</TableHead>
+          <TableHead>Shape</TableHead>
           <TableHead>CI</TableHead>
           <TableHead>PRs</TableHead>
           <TableHead>Instances</TableHead>
@@ -131,7 +134,10 @@ function AppsTable({ apps, onSelect }: { apps: App[]; onSelect: (app: App, e: Mo
               )}
             </TableCell>
             <TableCell>
-              <DriftBadge app={a} />
+              <DriftBadge app={a} compact />
+            </TableCell>
+            <TableCell>
+              <ShapeBadge app={a} />
             </TableCell>
             <TableCell>
               <Badge size="xs" tone={ciTone(a.ci)} dot>
@@ -159,6 +165,7 @@ function AppsList({ apps, onSelect }: { apps: App[]; onSelect: (app: App, e: Mou
             <ItemTitle className="flex flex-wrap items-center gap-2">
               {a.id}
               <DriftBadge app={a} />
+              {a.shape && <ShapeBadge app={a} />}
               <Badge size="xs" tone={ciTone(a.ci)} dot>
                 CI {ciText(a.ci)}
               </Badge>
@@ -192,7 +199,7 @@ function Notes({ inv }: { inv: Inventory }) {
       ...(r.ignored ?? []).map((i) => `${r.repo}: ${i}`),
     ]),
     ...inv.instances
-      .filter((i) => !i.matched)
+      .filter((i) => !i.matched && !i.no_manifest)
       .map((i) => `instance ${i.name} (${i.app}): no such app in the inventory`),
   ]
   if (notes.length === 0) return null
@@ -206,6 +213,73 @@ function Notes({ inv }: { inv: Inventory }) {
           </li>
         ))}
       </ul>
+    </section>
+  )
+}
+
+/** Repositories that look like Manifold apps and have no manifest, and running Cerberus apps with
+ * none: visible, never silently skipped. */
+function UnmanagedSection({ inv }: { inv: Inventory }) {
+  // An inventory kept from before the detection has no list: say nothing rather than "none".
+  if (!inv.unmanaged) return null
+  const repos = inv.unmanaged
+  const running = inv.instances.filter((i) => i.no_manifest)
+  return (
+    <section className="flex min-w-0 flex-col gap-2">
+      <SectionLabel>{`Unmanaged (${repos.length} repositories, ${running.length} running)`}</SectionLabel>
+      <Text variant="meta" tone="muted">
+        {repos.length === 0 && running.length === 0
+          ? "None: no repository with a Surface sign (Surface in go.mod and a main importing surface/app, a Surface preset's .folio.yaml, or @hollis-labs/surface-page) lacks a manifest, and no running Surface app lacks one."
+          : "They look like Manifold apps but have no manifest, so they get no drift, no shape and no plans. Add cmd/<app>/manifold.yaml."}
+      </Text>
+      {repos.length > 0 && (
+        <ItemGroup density="dense">
+          {repos.map((u) => (
+            <Item key={u.repo} size="dense" variant="outline">
+              <ItemContent className="min-w-0">
+                <ItemTitle className="flex flex-wrap items-center gap-2">
+                  {u.repo}
+                  {u.private && <Icon name="lock" size={11} aria-label="private" />}
+                  {u.archived && (
+                    <Badge size="xs" tone="neutral">
+                      archived
+                    </Badge>
+                  )}
+                  <Badge size="xs" tone="warning" dot>
+                    no manifest
+                  </Badge>
+                </ItemTitle>
+                {u.reasons.map((r) => (
+                  <ItemDescription key={r}>{r}</ItemDescription>
+                ))}
+              </ItemContent>
+            </Item>
+          ))}
+        </ItemGroup>
+      )}
+      {running.length > 0 && (
+        <ItemGroup density="dense">
+          {running.map((i) => (
+            <Item key={`${i.name}-${i.url}`} size="dense" variant="outline">
+              <ItemContent className="min-w-0">
+                <ItemTitle className="flex flex-wrap items-center gap-2">
+                  {i.name}
+                  <Badge size="xs" tone="warning" dot>
+                    no manifest
+                  </Badge>
+                  <Badge size="xs" tone={instanceTone(i)} dot>
+                    {instanceText(i)}
+                  </Badge>
+                </ItemTitle>
+                <ItemDescription className="flex flex-wrap gap-x-3">
+                  <span>{instanceSource(i)}</span>
+                  {i.unmanaged_repo && <span>runs {i.unmanaged_repo}</span>}
+                </ItemDescription>
+              </ItemContent>
+            </Item>
+          ))}
+        </ItemGroup>
+      )}
     </section>
   )
 }
@@ -272,6 +346,10 @@ function AppsView({ win, desk, api }: ViewProps) {
     if (a.kind === "app") m[a.drift.status] = (m[a.drift.status] ?? 0) + 1
     return m
   }, {})
+  const shapes = apps.reduce<Record<string, number>>((m, a) => {
+    if (a.shape) m[a.shape.status] = (m[a.shape.status] ?? 0) + 1
+    return m
+  }, {})
   return (
     <div className="flex h-full min-h-0 flex-col bg-background">
       <ViewHeader
@@ -292,6 +370,8 @@ function AppsView({ win, desk, api }: ViewProps) {
               ...(["current", "behind", "incoherent", "unknown"] as const)
                 .filter((s) => counts[s])
                 .map((s) => `${counts[s]} ${s}`),
+              ...(["error", "warn"] as const).filter((s) => shapes[s]).map((s) => `shape: ${shapes[s]} ${s}`),
+              ...(inv.unmanaged?.length ? [`${inv.unmanaged.length} unmanaged`] : []),
               ...freshness(inv.generated_at, state, kept),
               ...(inv.line.proxy_latest && inv.line.proxy_latest !== inv.line.surface
                 ? [`Go proxy @latest still ${inv.line.proxy_latest}`]
@@ -327,6 +407,7 @@ function AppsView({ win, desk, api }: ViewProps) {
                 </div>
               </>
             )}
+            <UnmanagedSection inv={inv} />
             <Notes inv={inv} />
           </div>
         )}

@@ -46,6 +46,11 @@ type Module struct {
 	Commands []Command `json:"commands"`
 	Tools    []Tool    `json:"tools"`
 	Settings []Setting `json:"settings"`
+	// Store says the module declares a local store: <data>/modules/<id>/<id>.db.
+	Store bool `json:"store,omitempty"`
+	// Kinds are the item kinds the module declares (Manifest.Kinds), for its single-item views
+	// and /o/<kind>/<id> links. Empty while the Surface pinned has no Manifest.Kinds.
+	Kinds []string `json:"kinds,omitempty"`
 }
 
 // View is a module's view.

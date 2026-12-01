@@ -20,6 +20,7 @@ import (
 
 	"github.com/hollis-labs/manifold/catalog"
 	"github.com/hollis-labs/manifold/internal/catalogen/modlist"
+	"github.com/hollis-labs/manifold/internal/modsource"
 )
 
 func main() {
@@ -103,8 +104,15 @@ func fromRegistry() map[string][]catalog.Module {
 	return out
 }
 
+// fromSource reads a module's manifest from its source, for a package that cannot be built here.
+func fromSource(p modlist.Package) (catalog.Module, []string, error) {
+	return modsource.FromDir(p.Dir, p.GoFiles, p.ImportPath)
+}
+
 func fromManifest(man module.Manifest, pkg string) catalog.Module {
-	m := newModule(man.ID, man.Title, man.About, pkg)
+	m := modsource.NewModule(man.ID, man.Title, man.About, pkg)
+	m.Store = man.Store != nil
+	m.Kinds = kinds(man)
 	for _, v := range man.Views {
 		m.Views = append(m.Views, catalog.View{ID: v.ID, Title: v.Title, Menu: v.Menu, Multi: v.Multi})
 	}
@@ -112,7 +120,7 @@ func fromManifest(man module.Manifest, pkg string) catalog.Module {
 		m.Commands = append(m.Commands, catalog.Command{ID: c.ID, Title: c.Title})
 	}
 	for _, t := range man.Tools {
-		m.Tools = append(m.Tools, catalog.Tool{Name: t.Name, Level: level(string(t.Level)), Description: t.Description})
+		m.Tools = append(m.Tools, catalog.Tool{Name: t.Name, Level: modsource.Level(string(t.Level)), Description: t.Description})
 	}
 	for _, s := range man.Settings {
 		m.Settings = append(m.Settings, catalog.Setting{Key: s.Key, Title: s.Title})
@@ -120,18 +128,23 @@ func fromManifest(man module.Manifest, pkg string) catalog.Module {
 	return m
 }
 
-func newModule(id, title, about, pkg string) catalog.Module {
-	return catalog.Module{
-		ID: id, Title: title, About: about, Package: pkg,
-		Views: []catalog.View{}, Commands: []catalog.Command{}, Tools: []catalog.Tool{}, Settings: []catalog.Setting{},
+// kinds are the Kind of each Manifest.Kinds entry, read by reflection: the field is new in
+// Surface (PR #122) and not in every version this generator builds against. The catalog
+// records nothing for a Surface without it.
+func kinds(man module.Manifest) []string {
+	f := reflect.ValueOf(man).FieldByName("Kinds")
+	if !f.IsValid() || f.Kind() != reflect.Slice {
+		return nil
 	}
-}
-
-// level is the level in force: Surface treats an empty or unknown one as write.
-func level(l string) string {
-	switch module.Level(l) {
-	case module.LevelRead, module.LevelAct, module.LevelWrite, module.LevelConfirm:
-		return l
+	var out []string
+	for i := 0; i < f.Len(); i++ {
+		el := reflect.Indirect(f.Index(i))
+		if el.Kind() != reflect.Struct {
+			continue
+		}
+		if k := el.FieldByName("Kind"); k.IsValid() && k.Kind() == reflect.String {
+			out = append(out, k.String())
+		}
 	}
-	return string(module.LevelWrite)
+	return out
 }

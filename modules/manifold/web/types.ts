@@ -72,13 +72,49 @@ export interface Instance {
   app: string
   name: string
   url: string
-  status: "ok" | "signed-in" | "unauthorized" | "error" | "unreachable"
+  /** Where it was found: a Cerberus resource, or the instances file (which overrides a resource). */
+  source?: "cerberus" | "instances.yaml"
+  resource?: string
+  resource_status?: string
+  matched_by?: string
+  /** A running Cerberus resource that looks like a Manifold app and matches no manifest. */
+  no_manifest?: boolean
+  unmanaged_repo?: string
+  status: "ok" | "signed-in" | "unauthorized" | "error" | "unreachable" | "stopped"
   http_status?: number
   error?: string
   version?: VersionReport
   at_head?: boolean
   checked_at: string
   matched: boolean
+}
+
+export type ShapeStatus = "ok" | "warn" | "error"
+
+/** One problem `manifold check` found (Go: inventory.Finding). */
+export interface Finding {
+  id: string
+  severity: "warn" | "error"
+  message: string
+}
+
+/** An app's conformance as the inventory ran it (Go: inventory.Shape). */
+export interface Shape {
+  status: ShapeStatus
+  findings: Finding[]
+  passed: string[]
+  not_run?: { id: string; why: string }[]
+}
+
+/** A repository that looks like a Manifold app and has no manifest (Go: inventory.Unmanaged). */
+export interface Unmanaged {
+  repo: string
+  repo_url: string
+  private: boolean
+  archived: boolean
+  default_branch: string
+  head_sha: string
+  reasons: string[]
 }
 
 export interface App {
@@ -99,12 +135,20 @@ export interface App {
   go?: { path: string; module?: string; surface?: string; substrate?: string; replaced?: string[] }
   npm?: { file: string; package: string; spec: string; version?: string; exact: boolean; dev?: boolean }[]
   lock?: { path: string; ref: string; registry?: string; items: number }
-  deploy?: { path: string; schema?: string; app?: string; targets: string[] }
+  deploy?: {
+    path: string
+    schema?: string
+    app?: string
+    targets: string[]
+    binaries?: string[]
+    resources?: string[]
+  }
   drift: Drift
   substrate: { status: "matches" | "differs" | "absent" | "unknown"; app?: string; line?: string }
   ci?: CIRun
   open_prs?: number
   instances?: Instance[]
+  shape?: Shape
   errors?: string[]
 }
 
@@ -117,6 +161,10 @@ export interface Inventory {
   apps: App[]
   instances: Instance[]
   instances_config?: string
+  /** Where the Cerberus resources came from ("" when it is not configured). */
+  cerberus?: string
+  /** Absent from an inventory kept from before the shape column. */
+  unmanaged?: Unmanaged[]
   errors?: string[]
 }
 
@@ -159,6 +207,8 @@ export interface CatalogModule {
   commands: { id: string; title: string }[]
   tools: { name: string; level: ToolLevel; description: string }[]
   settings: { key: string; title?: string }[]
+  store?: boolean
+  kinds?: string[]
 }
 
 export interface PresetInput {

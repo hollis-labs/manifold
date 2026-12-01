@@ -188,6 +188,8 @@ func newFakeWeb(t *testing.T) *fakeWeb {
 
 func testConfig(t *testing.T, f *fakeWeb) Config {
 	t.Setenv(TokenDirEnv, "") // the development path unless a test says otherwise
+	t.Setenv(CerberusListEnv, "")
+	t.Setenv(CerberusProjectsEnv, "")
 	instances := filepath.Join(t.TempDir(), "instances.yaml")
 	if err := os.WriteFile(instances, fixture(t, "instances.yaml"), 0o600); err != nil {
 		t.Fatal(err)
@@ -619,5 +621,34 @@ func TestProbeSignedInFallsBackToBuildFile(t *testing.T) {
 	in := got[0]
 	if in.Status != "signed-in" || in.Version == nil || in.Version.SurfaceWebVersion != "0.28.4" || in.Version.ThemeSHA256 != "abc" || in.Version.AppRevision != "" {
 		t.Errorf("fallback: %+v %+v", in, in.Version)
+	}
+}
+
+// A tagged Cerberus resource with no manifest is listed only when it shows a Surface app; with
+// sign-in on, its public build file is that sign.
+func TestRunInstancesSurfaceSignBehindSignIn(t *testing.T) {
+	srv := func(build bool) *httptest.Server {
+		return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			switch {
+			case r.URL.Path == "/api/version":
+				w.WriteHeader(http.StatusUnauthorized)
+			case r.URL.Path == "/surface-build.json" && build:
+				_, _ = w.Write([]byte(`{"surface_version":"0.28.5","theme_sha256":"abc"}`))
+			default:
+				w.WriteHeader(http.StatusNotFound)
+			}
+		}))
+	}
+	withBuild, without := srv(true), srv(false)
+	defer withBuild.Close()
+	defer without.Close()
+	cfg := Config{HTTP: withBuild.Client(), InstanceTimeout: 2 * time.Second, Now: time.Now}
+	plan := []planned{
+		{probe: true, needSurface: true, cfg: InstanceConfig{App: "signed", Name: "signed", URL: withBuild.URL}, inst: Instance{Source: SourceCerberus, NoManifest: true}},
+		{probe: true, needSurface: true, cfg: InstanceConfig{App: "other", Name: "other", URL: without.URL}, inst: Instance{Source: SourceCerberus, NoManifest: true}},
+	}
+	got := runInstances(context.Background(), cfg, plan)
+	if len(got) != 1 || got[0].Name != "signed" || got[0].Status != "signed-in" || !got[0].NoManifest || got[0].Source != SourceCerberus {
+		t.Errorf("kept: %+v", got)
 	}
 }

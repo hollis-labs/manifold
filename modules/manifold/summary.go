@@ -25,9 +25,13 @@ type Summary struct {
 	Counts      map[string]int   `json:"drift_counts"`
 	Apps        []AppSummary     `json:"apps"`
 	Unmatched   []InstanceStatus `json:"unmatched_instances,omitempty"`
-	Ignored     []string         `json:"ignored_manifests,omitempty"`
-	Errors      []string         `json:"errors,omitempty"`
-	Repos       int              `json:"repos_scanned"`
+	// Unmanaged are repositories that look like Manifold apps and have no manifest.
+	Unmanaged []UnmanagedSummary `json:"unmanaged"`
+	// ShapeCounts counts the apps by shape (ok, warn, error).
+	ShapeCounts map[string]int `json:"shape_counts,omitempty"`
+	Ignored     []string       `json:"ignored_manifests,omitempty"`
+	Errors      []string       `json:"errors,omitempty"`
+	Repos       int            `json:"repos_scanned"`
 }
 
 // LineSummary is the current line in brief.
@@ -56,6 +60,17 @@ type AppSummary struct {
 	OpenPRs   *int             `json:"open_prs,omitempty"`
 	Deploy    []string         `json:"deploy_targets,omitempty"`
 	Instances []InstanceStatus `json:"instances,omitempty"`
+	// Shape is ok, warn or error ("" when it was not checked); ShapeFindings are the ids of the
+	// checks that found something, with their severity ("error pins.exact").
+	Shape         string   `json:"shape,omitempty"`
+	ShapeFindings []string `json:"shape_findings,omitempty"`
+}
+
+// UnmanagedSummary is an unmanaged repository and why it looks like an app.
+type UnmanagedSummary struct {
+	Repo     string   `json:"repo"`
+	Archived bool     `json:"archived,omitempty"`
+	Reasons  []string `json:"reasons"`
 }
 
 // InstanceStatus is one instance in brief.
@@ -65,12 +80,18 @@ type InstanceStatus struct {
 	Status  string `json:"status"`
 	Surface string `json:"surface,omitempty"`
 	AtHead  *bool  `json:"at_head,omitempty"`
+	// Source is cerberus or instances.yaml.
+	Source string `json:"source,omitempty"`
+	// NoManifest marks a running Cerberus app with no manifest.
+	NoManifest    bool   `json:"no_manifest,omitempty"`
+	UnmanagedRepo string `json:"unmanaged_repo,omitempty"`
 }
 
 // Summarize shortens an inventory for a tool's answer.
 func Summarize(inv *inventory.Inventory) Summary {
 	s := Summary{
 		GeneratedAt: inv.GeneratedAt, Counts: map[string]int{}, Apps: []AppSummary{}, Errors: inv.Errors, Repos: len(inv.Repos),
+		Unmanaged: []UnmanagedSummary{}, ShapeCounts: map[string]int{},
 		Line: LineSummary{Surface: inv.Line.Surface, ProxyLatest: inv.Line.ProxyLatest, Substrate: inv.Line.Substrate, NPM: inv.Line.NPM},
 	}
 	if s.Line.ProxyLatest == s.Line.Surface {
@@ -100,6 +121,15 @@ func Summarize(inv *inventory.Inventory) Summary {
 		for _, in := range a.Instances {
 			row.Instances = append(row.Instances, instanceStatus(in))
 		}
+		if a.Shape != nil {
+			row.Shape = a.Shape.Status
+			s.ShapeCounts[a.Shape.Status]++
+			for _, f := range a.Shape.Findings {
+				if x := f.Severity + " " + f.ID; !contains(row.ShapeFindings, x) {
+					row.ShapeFindings = append(row.ShapeFindings, x)
+				}
+			}
+		}
 		if a.Kind == inventory.KindApp {
 			s.Counts[a.Drift.Status]++
 		}
@@ -112,11 +142,26 @@ func Summarize(inv *inventory.Inventory) Summary {
 			s.Unmatched = append(s.Unmatched, st)
 		}
 	}
+	for _, u := range inv.Unmanaged {
+		s.Unmanaged = append(s.Unmanaged, UnmanagedSummary{Repo: u.Repo, Archived: u.Archived, Reasons: u.Reasons})
+	}
+	if len(s.ShapeCounts) == 0 {
+		s.ShapeCounts = nil
+	}
 	return s
 }
 
+func contains(ss []string, s string) bool {
+	for _, x := range ss {
+		if x == s {
+			return true
+		}
+	}
+	return false
+}
+
 func instanceStatus(in inventory.Instance) InstanceStatus {
-	st := InstanceStatus{Name: in.Name, Status: in.Status, AtHead: in.AtHead}
+	st := InstanceStatus{Name: in.Name, Status: in.Status, AtHead: in.AtHead, Source: in.Source, NoManifest: in.NoManifest, UnmanagedRepo: in.UnmanagedRepo}
 	if in.Version != nil {
 		st.Surface = in.Version.SurfaceGoVersion
 	}

@@ -10,3 +10,5 @@ targets:
     health: {url: "http://127.0.0.1:8300/healthz", expect_status: [200], timeout: 60s}
   - id: linux-desk-systemd
     binary: desk
+    restart:
+      - {via: cerberus, resource: desk-svc, verb: reload, run: true}

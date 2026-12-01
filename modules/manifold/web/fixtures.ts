@@ -85,6 +85,18 @@ export function fixtureSnapshot(): Snapshot {
       substrate: { status: "matches", app: SUBSTRATE, line: SUBSTRATE },
       ci: { workflow: "check", status: "completed", conclusion: "success", created_at: minutesAgo(90) },
       open_prs: 1,
+      shape: {
+        status: "warn",
+        findings: [
+          {
+            id: "manifest.file",
+            severity: "warn",
+            message: "described by surface.yaml only: move to manifold.yaml beside it (surface.yaml is deprecated)",
+          },
+        ],
+        passed: ["manifest.present", "manifest.valid", "views.exist", "pins.exact", "deploy.stores"],
+        not_run: [{ id: "generated.current", why: "not run in the inventory: it needs a clone and the Go toolchain" }],
+      },
     }),
     app({
       id: "notes-desk",
@@ -116,6 +128,17 @@ export function fixtureSnapshot(): Snapshot {
       },
       ci: { workflow: "ci", status: "completed", conclusion: "success", created_at: minutesAgo(2 * 1440) },
       open_prs: 0,
+      shape: {
+        status: "error",
+        findings: [
+          {
+            id: "web.entry",
+            severity: "error",
+            message: "module journal has views (journal) but no modules/journal/web/index.tsx",
+          },
+        ],
+        passed: ["manifest.present", "manifest.valid", "pins.exact"],
+      },
     }),
   ]
   const inventory: Inventory = {
@@ -128,7 +151,34 @@ export function fixtureSnapshot(): Snapshot {
       { repo: "example-org/notes-desk", private: false, archived: false, manifests: 1 },
     ],
     apps,
-    instances: [],
+    instances: [
+      {
+        app: "scratchpad",
+        name: "scratchpad",
+        url: "http://127.0.0.1:8290",
+        source: "cerberus",
+        resource: "scratchpad",
+        resource_status: "running",
+        no_manifest: true,
+        unmanaged_repo: "example-org/scratchpad",
+        status: "ok",
+        checked_at: minutesAgo(4),
+        matched: false,
+      },
+    ],
+    unmanaged: [
+      {
+        repo: "example-org/scratchpad",
+        repo_url: "https://github.com/example-org/scratchpad",
+        private: true,
+        archived: false,
+        default_branch: "main",
+        head_sha: "0000000000000000000000000000000000000000",
+        reasons: [
+          "go.mod requires github.com/hollis-labs/surface v0.27.1, and cmd/scratchpad/main.go (package main) imports github.com/hollis-labs/surface/app",
+        ],
+      },
+    ],
   }
   return { inventory, state: { built_at: inventory.generated_at, stale: false, refreshing: false } }
 }

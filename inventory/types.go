@@ -31,8 +31,59 @@ type Inventory struct {
 	Apps      []App        `json:"apps"`
 	Instances []Instance   `json:"instances"`
 	// InstancesConfig is the instances file that was read, or "" when there was none.
-	InstancesConfig string   `json:"instances_config,omitempty"`
-	Errors          []string `json:"errors,omitempty"`
+	InstancesConfig string `json:"instances_config,omitempty"`
+	// Cerberus says where the Cerberus resources came from ("" when it is not configured).
+	Cerberus string `json:"cerberus,omitempty"`
+	// Unmanaged are repositories that look like Manifold apps but have no manifest.
+	Unmanaged []Unmanaged `json:"unmanaged"`
+	Errors    []string    `json:"errors,omitempty"`
+}
+
+// Unmanaged is a repository that looks like a Manifold app and has no manifest
+// (manifold.yaml, or surface.yaml): it is not inventoried, so it gets no drift, no shape and
+// no plans until a manifest is added.
+type Unmanaged struct {
+	Repo          string `json:"repo"`
+	RepoURL       string `json:"repo_url"`
+	Private       bool   `json:"private"`
+	Archived      bool   `json:"archived"`
+	DefaultBranch string `json:"default_branch"`
+	HeadSHA       string `json:"head_sha"`
+	// Reasons say why it looks like an app: each is one of the signs DetectUnmanaged reads.
+	Reasons []string `json:"reasons"`
+}
+
+// Shape statuses.
+const (
+	ShapeOK    = "ok"
+	ShapeWarn  = "warn"
+	ShapeError = "error"
+)
+
+// Shape is an app's conformance (`manifold check`) as the inventory ran it.
+type Shape struct {
+	// Status is ok, warn or error: the worst of the findings.
+	Status string `json:"status"`
+	// Findings are the checks that warn or fail.
+	Findings []Finding `json:"findings"`
+	// Passed are the ids of the checks that passed.
+	Passed []string `json:"passed"`
+	// NotRun are the checks the inventory does not run, each with why.
+	NotRun []NotRun `json:"not_run,omitempty"`
+}
+
+// Finding is one problem a check found.
+type Finding struct {
+	// ID is the check's id ("views.exist").
+	ID       string `json:"id"`
+	Severity string `json:"severity"` // "error" or "warn"
+	Message  string `json:"message"`
+}
+
+// NotRun is a check that was not run, and why.
+type NotRun struct {
+	ID  string `json:"id"`
+	Why string `json:"why"`
 }
 
 // Line is the current Surface release line.
@@ -105,7 +156,9 @@ type App struct {
 	CI        *CIRun     `json:"ci,omitempty"`
 	OpenPRs   *int       `json:"open_prs,omitempty"`
 	Instances []Instance `json:"instances,omitempty"`
-	Errors    []string   `json:"errors,omitempty"`
+	// Shape is the app's conformance, when the inventory has a shape check (Config.Shape).
+	Shape  *Shape   `json:"shape,omitempty"`
+	Errors []string `json:"errors,omitempty"`
 }
 
 // Module is one module of the app: an entry under surface.yaml's modules:, or one of a
@@ -155,6 +208,10 @@ type DeployInfo struct {
 	Schema  string   `json:"schema,omitempty"`
 	App     string   `json:"app,omitempty"`
 	Targets []string `json:"targets"`
+	// Binaries are the targets' binary names.
+	Binaries []string `json:"binaries,omitempty"`
+	// Resources are the Cerberus resources the targets restart (restart: {via: cerberus}).
+	Resources []string `json:"resources,omitempty"`
 }
 
 // Drift is how far the app's Surface pins are from the current line.
@@ -201,13 +258,34 @@ type CIRun struct {
 	None bool `json:"none,omitempty"`
 }
 
+// Instance sources.
+const (
+	SourceInstancesFile = "instances.yaml"
+	SourceCerberus      = "cerberus"
+)
+
 // Instance is one running copy of an app and what its /api/version says.
 type Instance struct {
 	App  string `json:"app"`
 	Name string `json:"name"`
 	URL  string `json:"url"`
+	// Source is where the instance was found: "cerberus" (a Cerberus resource) or
+	// "instances.yaml" (the instances file, which overrides a resource of the same name or URL).
+	Source string `json:"source,omitempty"`
+	// Resource is the Cerberus resource it is (or overrides), and ResourceStatus what Cerberus
+	// says of it ("running", "stopped").
+	Resource       string `json:"resource,omitempty"`
+	ResourceStatus string `json:"resource_status,omitempty"`
+	// MatchedBy says how a Cerberus resource was matched to its app.
+	MatchedBy string `json:"matched_by,omitempty"`
+	// NoManifest is set for a running Cerberus resource that looks like a Manifold app and
+	// matches no app with a manifest; UnmanagedRepo names the unmanaged repository it matches,
+	// when one does.
+	NoManifest    bool   `json:"no_manifest,omitempty"`
+	UnmanagedRepo string `json:"unmanaged_repo,omitempty"`
 	// Status is "ok", "unauthorized" (it answers, but wants a sign-in), "error" (it answered
-	// with something else) or "unreachable"; "signed-in" when sign-in is on and only the public build file answered.
+	// with something else), "unreachable", "stopped" (Cerberus says it is not running, so it
+	// was not asked), or "signed-in" (sign-in is on and only the public build file answered).
 	Status     string         `json:"status"`
 	HTTPStatus int            `json:"http_status,omitempty"`
 	Error      string         `json:"error,omitempty"`

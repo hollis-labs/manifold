@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/hollis-labs/manifold/conformance"
 	"github.com/hollis-labs/manifold/inventory"
 )
 
@@ -65,5 +66,52 @@ func TestCLI(t *testing.T) {
 	failing := func(context.Context, inventory.Config) (*inventory.Inventory, error) { return nil, errors.New("boom") }
 	if code := runCLI(context.Background(), "apps", nil, &out, &errOut, failing); code != 1 {
 		t.Errorf("a failed build: %d", code)
+	}
+}
+
+// `manifold check` on a directory with no manifest fails (exit 1), and says why.
+func TestCheckNoManifest(t *testing.T) {
+	t.Chdir(t.TempDir())
+	var out, errOut bytes.Buffer
+	if code := runCheck(context.Background(), nil, &out, &errOut, conformance.Options{}); code != 1 || !strings.Contains(out.String(), "error  manifest.present") {
+		t.Errorf("no manifest: %d\n%s%s", code, out.String(), errOut.String())
+	}
+	out.Reset()
+	if code := runCheck(context.Background(), []string{"--json"}, &out, &errOut, conformance.Options{}); code != 1 {
+		t.Errorf("--json: %d", code)
+	}
+	var rep conformance.Report
+	if err := json.Unmarshal(out.Bytes(), &rep); err != nil || rep.Status != "error" || rep.Results[0].ID != "manifest.present" {
+		t.Errorf("--json: %v %s", err, out.String())
+	}
+	if code := runCheck(context.Background(), []string{"extra"}, &out, &errOut, conformance.Options{}); code != 2 {
+		t.Errorf("usage: %d", code)
+	}
+}
+
+// `manifold check` on this repository: the manifest is found and checked. Its result is not
+// asserted (it reports what is true of the branch), only that every check ran or says why not.
+func TestCheckThisRepo(t *testing.T) {
+	t.Chdir("../..")
+	var out, errOut bytes.Buffer
+	code := runCheck(context.Background(), []string{"--no-generate", "--json"}, &out, &errOut, conformance.Options{})
+	var rep conformance.Report
+	if err := json.Unmarshal(out.Bytes(), &rep); err != nil || rep.Manifest != "cmd/manifold/manifold.yaml" || rep.App != "manifold" {
+		t.Fatalf("%d %v %s %s", code, err, out.String(), errOut.String())
+	}
+	seen := map[string]bool{}
+	for _, r := range rep.Results {
+		seen[r.ID] = true
+	}
+	for _, n := range rep.NotRun {
+		seen[n.ID] = true
+	}
+	for _, id := range conformance.Checks {
+		if !seen[id] {
+			t.Errorf("%s neither ran nor says why not", id)
+		}
+	}
+	if (code == 1) != (rep.Status == conformance.Error) {
+		t.Errorf("exit %d for status %s", code, rep.Status)
 	}
 }
