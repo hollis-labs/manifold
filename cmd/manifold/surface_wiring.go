@@ -9,7 +9,7 @@ import (
 const (
 	surfaceApp   = "manifold"
 	surfaceTitle = "Manifold"
-	surfaceAuth  = ""
+	surfaceAuth  = "identity"
 )
 
 // surfaceModules is the start order.
