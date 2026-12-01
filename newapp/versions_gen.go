@@ -6,6 +6,6 @@ package newapp
 const (
 	FolioVersion       = "v0.0.0-20261129211305-786189ce2e4c"   // github.com/hollis-labs/substrate/folio
 	SubstrateVersion   = "v0.1.1-0.20261129211305-786189ce2e4c" // github.com/hollis-labs/substrate
-	SurfaceModVersion  = "v0.28.0"                              // github.com/hollis-labs/surface
-	SurfacePackVersion = "v0.0.0-20261201021336-bdc210641a35"   // github.com/hollis-labs/surface/scaffolding
+	SurfaceModVersion  = "v0.28.1"                              // github.com/hollis-labs/surface
+	SurfacePackVersion = "v0.0.0-20261201033928-0ceb8e2e63fd"   // github.com/hollis-labs/surface/scaffolding
 )

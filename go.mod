@@ -2,12 +2,12 @@ module github.com/hollis-labs/manifold
 
 go 1.26.11
 
-require github.com/hollis-labs/surface v0.28.0
+require github.com/hollis-labs/surface v0.28.1
 
 require (
 	github.com/hollis-labs/substrate v0.1.1-0.20261129211305-786189ce2e4c
 	github.com/hollis-labs/substrate/folio v0.0.0-20261129211305-786189ce2e4c
-	github.com/hollis-labs/surface/scaffolding v0.0.0-20261201021336-bdc210641a35
+	github.com/hollis-labs/surface/scaffolding v0.0.0-20261201033928-0ceb8e2e63fd
 	golang.org/x/mod v0.42.0
 	gopkg.in/yaml.v3 v3.0.1
 )
