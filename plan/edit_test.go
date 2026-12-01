@@ -223,6 +223,27 @@ func TestNormalize(t *testing.T) {
 	if err != nil || got[0].Substrate != "" {
 		t.Errorf("older line substrate: %+v %v", got, err)
 	}
+	// An app that has moved to manifold.yaml: set_line only, generating from the surface.yaml
+	// kept beside it; refused without one.
+	moved := testApp("abc")
+	moved.Key, moved.Path, moved.Manifest = "acme/desk:cmd/desk/manifold.yaml", "cmd/desk/manifold.yaml", "manifold.yaml"
+	if _, err := Normalize(moved, testLine, []Change{{Kind: "set_line"}}); err == nil || !strings.Contains(err.Error(), "described by manifold.yaml alone") {
+		t.Errorf("manifold.yaml alone: %v", err)
+	}
+	moved.SurfaceYAML = "cmd/desk/surface.yaml"
+	if _, err := Normalize(moved, testLine, []Change{{Kind: "set_line"}}); err != nil {
+		t.Errorf("set_line beside surface.yaml: %v", err)
+	}
+	for _, c := range []Change{{Kind: "add_module", Module: "notes"}, {Kind: "remove_module", Module: "desk"}, {Kind: "set_field", Field: "title", Value: "D"}} {
+		if _, err := Normalize(moved, testLine, []Change{c}); err == nil || !strings.Contains(err.Error(), "plans do not edit yet") {
+			t.Errorf("%s on a manifold.yaml app: %v", c.Kind, err)
+		}
+	}
+	steps := plannedSteps(moved, []Change{{Kind: "set_line", Surface: "v0.27.3"}})
+	if last := steps[len(steps)-3]; last.Cmd != "go tool surface generate -f cmd/desk/surface.yaml" {
+		t.Errorf("generate step: %+v", last)
+	}
+
 	// The line not known yet: a version must be named.
 	if _, err := Normalize(app, inventory.Line{}, []Change{{Kind: "set_line"}}); err == nil || !strings.Contains(err.Error(), "not known yet") {
 		t.Errorf("no line: %v", err)

@@ -38,6 +38,25 @@ func TestParseSurfaceYAML(t *testing.T) {
 	}
 }
 
+func TestParseManifoldYAML(t *testing.T) {
+	m, err := ParseManifoldYAML([]byte("app: lab\ntitle: Lab\nauth: identity\nmodules: {core: none, reason: one job, add: [lab, {id: x, import: example.com/x}]}\nhome: lab\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := Manifest{App: "lab", Title: "Lab", Auth: "identity", Modules: []ModuleRef{{ID: "lab"}, {ID: "x", Import: "example.com/x"}}}
+	if !reflect.DeepEqual(m, want) {
+		t.Errorf("got %+v\nwant %+v", m, want)
+	}
+	if _, err := ParseManifoldYAML([]byte("tool: other\n")); !errors.Is(err, ErrNotManifest) {
+		t.Errorf("another tool's manifold.yaml: err %v, want ErrNotManifest", err)
+	}
+	// An invalid manifest keeps its header, with the error and no modules.
+	m, err = ParseManifoldYAML([]byte("app: lab\nmodules: {core: none, add: [lab]}\n"))
+	if err == nil || errors.Is(err, ErrNotManifest) || m.App != "lab" || len(m.Modules) != 0 {
+		t.Errorf("invalid: %+v %v", m, err)
+	}
+}
+
 func TestParseGoMod(t *testing.T) {
 	g, err := ParseGoMod(fixture(t, "go.mod"))
 	if err != nil {
@@ -168,8 +187,14 @@ func TestFindManifests(t *testing.T) {
 		"examples/demo/surface.yaml",
 		"docs/surface.yaml.md",
 		"cmd/app/main.go",
+		"cmd/moved/manifold.yaml",
+		"cmd/moved/surface.yaml",
+		"cmd/new/manifold.yaml",
+		"web/node_modules/x/manifold.yaml",
+		"scaffolding/presets/surface-desk/files/manifold.yaml",
 	})
-	want := []string{"cmd/app/surface.yaml", "examples/demo/surface.yaml", "surface.yaml"}
+	// manifold.yaml is preferred: a surface.yaml beside one is not listed.
+	want := []string{"cmd/app/surface.yaml", "cmd/moved/manifold.yaml", "cmd/new/manifold.yaml", "examples/demo/surface.yaml", "surface.yaml"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %v, want %v", got, want)
 	}

@@ -45,7 +45,7 @@ const (
 func plannedSteps(app inventory.App, changes []Change) []Step {
 	steps := []Step{
 		{Name: stepClone, Cmd: "git fetch --depth 1 origin " + cloneRef(app), Status: StepPending},
-		{Name: stepEdit, Cmd: "edit " + app.Path, Status: StepPending},
+		{Name: stepEdit, Cmd: "edit " + generateManifest(app), Status: StepPending},
 	}
 	if c, ok := lineChange(changes); ok {
 		steps = append(steps, Step{Name: stepGetSurf, Cmd: "go get " + surfaceModule + "@" + c.Surface, Status: StepPending})
@@ -57,7 +57,7 @@ func plannedSteps(app inventory.App, changes []Change) []Step {
 			Step{Name: stepUISync, Cmd: "npx --no-install surface-ui sync", Status: StepPending})
 	}
 	return append(steps,
-		Step{Name: stepGenerate, Cmd: "go tool surface generate -f " + app.Path, Status: StepPending},
+		Step{Name: stepGenerate, Cmd: "go tool surface generate -f " + generateManifest(app), Status: StepPending},
 		Step{Name: stepTidy, Cmd: "go mod tidy", Status: StepPending},
 		Step{Name: stepGoGen, Cmd: "go generate ./...", Status: StepPending})
 }
@@ -388,7 +388,7 @@ func (s *sandbox) steps(ctx context.Context) error {
 		}
 	}
 
-	manifest, err := filepath.Rel(filepath.FromSlash(s.goDir), filepath.FromSlash(app.Path))
+	manifest, err := filepath.Rel(filepath.FromSlash(s.goDir), filepath.FromSlash(generateManifest(app)))
 	if err != nil {
 		return err
 	}

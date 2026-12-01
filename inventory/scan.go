@@ -7,9 +7,11 @@ import (
 	"sort"
 	"strings"
 	"sync"
+
+	"github.com/hollis-labs/manifold/manifest"
 )
 
-// skipDirs are path segments whose surface.yaml and package.json files are not an app's.
+// skipDirs are path segments whose manifests and package.json files are not an app's.
 var skipDirs = map[string]bool{"node_modules": true, "vendor": true, "testdata": true}
 
 // skipped reports whether p lies under a directory the scan ignores.
@@ -25,12 +27,28 @@ func skipped(p string) bool {
 	return false
 }
 
-// FindManifests lists the surface.yaml paths in a tree, sorted.
+// FindManifests lists the app manifests in a tree, sorted: every manifold.yaml, and every
+// surface.yaml that has no manifold.yaml beside it (during the move an app may keep both, and
+// manifold.yaml is the one that describes it).
 func FindManifests(paths []string) []string {
+	manifold := map[string]bool{}
+	for _, p := range paths {
+		if path.Base(p) == manifest.FileName && !skipped(p) {
+			manifold[path.Dir(p)] = true
+		}
+	}
 	var out []string
 	for _, p := range paths {
-		if path.Base(p) == "surface.yaml" && !skipped(p) {
+		if skipped(p) {
+			continue
+		}
+		switch path.Base(p) {
+		case manifest.FileName:
 			out = append(out, p)
+		case manifest.LegacyFileName:
+			if !manifold[path.Dir(p)] {
+				out = append(out, p)
+			}
 		}
 	}
 	sort.Strings(out)
@@ -158,37 +176,50 @@ func scanRepo(ctx context.Context, c *client, r ghRepo) (RepoStatus, []App) {
 	return st, apps
 }
 
-// readApp reads one surface.yaml and the pins around it. notApp is why the file is not a
-// Surface app manifest (a file of another tool that happens to be called surface.yaml).
+// readApp reads one app manifest (manifold.yaml, or a surface.yaml) and the pins around it.
+// notApp is why the file is not an app manifest (a file of another tool that happens to have
+// the name).
 func readApp(ctx context.Context, f *files, r ghRepo, sha, manifestPath string) (a App, notApp string) {
 	dir := path.Dir(manifestPath)
 	a = App{
 		Key: r.FullName + ":" + manifestPath, Kind: KindApp, Repo: r.FullName, RepoURL: r.HTMLURL,
 		Private: r.Private, Archived: r.Archived, DefaultBranch: r.DefaultBranch, HeadSHA: sha,
-		Path: manifestPath, Modules: []Module{},
+		Path: manifestPath, Manifest: path.Base(manifestPath), Modules: []Module{},
+	}
+	if a.Manifest == manifest.FileName {
+		if _, ok := f.blobs[path.Join(dir, manifest.LegacyFileName)]; ok {
+			a.SurfaceYAML = path.Join(dir, manifest.LegacyFileName)
+		}
 	}
 	if r.FullName == FrameworkRepo {
 		a.Kind = KindFrameworkExample
 	}
+	rootDir := "."
+	if gm := nearest(f.blobs, dir, "go.mod"); gm != "" {
+		rootDir = path.Dir(gm)
+	}
 	raw, err := f.read(ctx, manifestPath)
 	if err != nil {
 		a.Errors = append(a.Errors, err.Error())
-	} else if m, err := ParseSurfaceYAML(raw); errors.Is(err, ErrNotManifest) {
-		return a, "no app: key, so not a Surface app manifest"
-	} else if err != nil {
-		a.Errors = append(a.Errors, manifestPath+": "+err.Error())
 	} else {
+		parse, kind := ParseSurfaceYAML, "Surface"
+		if a.Manifest == manifest.FileName {
+			parse, kind = ParseManifoldYAML, "Manifold"
+		}
+		m, err := parse(raw)
+		if errors.Is(err, ErrNotManifest) {
+			return a, "no app: key, so not a " + kind + " app manifest"
+		}
+		if err != nil {
+			a.Errors = append(a.Errors, manifestPath+": "+err.Error())
+		}
 		a.ID, a.Title, a.Addr, a.Auth = m.App, m.Title, m.Addr, m.Auth
-		if a.Title == "" {
-			a.Title = m.App
-		}
-		rootDir := "."
-		if gm := nearest(f.blobs, dir, "go.mod"); gm != "" {
-			rootDir = path.Dir(gm)
-		}
 		for _, ref := range m.Modules {
 			a.Modules = append(a.Modules, resolveModule(f.blobs, rootDir, ref))
 		}
+	}
+	if a.Title == "" {
+		a.Title = a.ID
 	}
 	if a.ID == "" {
 		a.ID = path.Base(r.FullName)

@@ -67,7 +67,7 @@ func TestTokenDirPerOrg(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(inv.Apps) != 2 || len(inv.Errors) != 0 {
+	if len(inv.Apps) != 3 || len(inv.Errors) != 0 {
 		t.Fatalf("apps %d errors %v", len(inv.Apps), inv.Errors)
 	}
 	for _, c := range []struct{ part, want string }{

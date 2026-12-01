@@ -8,6 +8,8 @@ import (
 	"strings"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/hollis-labs/manifold/manifest"
 )
 
 const (
@@ -16,7 +18,7 @@ const (
 	surfaceNPMPrefix  = "@hollis-labs/surface-"
 )
 
-// Manifest is a parsed surface.yaml.
+// Manifest is a parsed surface.yaml, or the header and expanded module set of a manifold.yaml.
 type Manifest struct {
 	App     string      `yaml:"app"`
 	Title   string      `yaml:"title"`
@@ -43,8 +45,9 @@ func (m *ModuleRef) UnmarshalYAML(n *yaml.Node) error {
 	return n.Decode((*plain)(m))
 }
 
-// ErrNotManifest is a surface.yaml that parses but names no app: another tool's file.
-var ErrNotManifest = errors.New("surface.yaml: no app")
+// ErrNotManifest is a surface.yaml or manifold.yaml that parses but names no app: another
+// tool's file.
+var ErrNotManifest = errors.New("no app: key")
 
 // ParseSurfaceYAML reads a surface.yaml.
 func ParseSurfaceYAML(raw []byte) (Manifest, error) {
@@ -54,6 +57,39 @@ func ParseSurfaceYAML(raw []byte) (Manifest, error) {
 	}
 	if m.App == "" {
 		return m, ErrNotManifest
+	}
+	return m, nil
+}
+
+// ParseManifoldYAML reads a manifold.yaml: its header, and its module set expanded against
+// Manifold's core set (core modules not available yet are left out, as `manifold generate`
+// leaves them out). A manifest that does not parse or expand comes back with what could be
+// read of its header and no modules, and the error. A manifold.yaml with no app: key is
+// another tool's file (ErrNotManifest).
+func ParseManifoldYAML(raw []byte) (Manifest, error) {
+	var head struct {
+		App   string `yaml:"app"`
+		Title string `yaml:"title"`
+		Addr  string `yaml:"addr"`
+		Auth  string `yaml:"auth"`
+	}
+	if err := yaml.Unmarshal(raw, &head); err != nil {
+		return Manifest{}, fmt.Errorf("manifold.yaml: %w", err)
+	}
+	m := Manifest{App: head.App, Title: head.Title, Addr: head.Addr, Auth: head.Auth}
+	if m.App == "" {
+		return m, ErrNotManifest
+	}
+	man, err := manifest.Parse(raw)
+	if err != nil {
+		return m, err
+	}
+	refs, _, err := manifest.Expand(man, manifest.DefaultCore())
+	if err != nil {
+		return m, fmt.Errorf("manifold.yaml: %w", err)
+	}
+	for _, r := range refs {
+		m.Modules = append(m.Modules, ModuleRef{ID: r.ID, Import: r.Import, Web: r.Web})
 	}
 	return m, nil
 }
