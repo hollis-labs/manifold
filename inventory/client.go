@@ -61,6 +61,7 @@ type client struct {
 	goProxy     string
 	npmRegistry string
 	auth        *orgAuth
+	blobs       *BlobCache
 }
 
 func (c *client) get(ctx context.Context, rawURL string, header map[string]string) ([]byte, http.Header, error) {

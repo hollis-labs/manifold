@@ -57,6 +57,9 @@ type Service struct {
 // NewService returns a Service over cfg with the default TTL.
 func NewService(cfg Config) *Service {
 	ctx, cancel := context.WithCancel(context.Background())
+	if cfg.Blobs == nil {
+		cfg.Blobs = NewBlobCache(DefaultBlobCacheBytes)
+	}
 	return &Service{cfg: cfg.withDefaults(), ttl: DefaultTTL, build: Build, ctx: ctx, cancel: cancel}
 }
 

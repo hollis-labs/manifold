@@ -186,6 +186,8 @@ func newFakeWeb(t *testing.T) *fakeWeb {
 
 func testConfig(t *testing.T, f *fakeWeb) Config {
 	t.Setenv(TokenDirEnv, "") // the development path unless a test says otherwise
+	t.Setenv(CerberusListEnv, "")
+	t.Setenv(CerberusProjectsEnv, "")
 	instances := filepath.Join(t.TempDir(), "instances.yaml")
 	if err := os.WriteFile(instances, fixture(t, "instances.yaml"), 0o600); err != nil {
 		t.Fatal(err)

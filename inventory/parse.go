@@ -222,7 +222,12 @@ func ParseDeployYAML(file string, raw []byte) (DeployInfo, error) {
 		Schema  string `yaml:"schema"`
 		App     string `yaml:"app"`
 		Targets []struct {
-			ID string `yaml:"id"`
+			ID      string `yaml:"id"`
+			Binary  string `yaml:"binary"`
+			Restart []struct {
+				Via      string `yaml:"via"`
+				Resource string `yaml:"resource"`
+			} `yaml:"restart"`
 		} `yaml:"targets"`
 	}
 	if err := yaml.Unmarshal(raw, &d); err != nil {
@@ -232,6 +237,14 @@ func ParseDeployYAML(file string, raw []byte) (DeployInfo, error) {
 	for _, t := range d.Targets {
 		if t.ID != "" {
 			out.Targets = append(out.Targets, t.ID)
+		}
+		if t.Binary != "" && !contains(out.Binaries, t.Binary) {
+			out.Binaries = append(out.Binaries, t.Binary)
+		}
+		for _, r := range t.Restart {
+			if r.Via == "cerberus" && r.Resource != "" && !contains(out.Resources, r.Resource) {
+				out.Resources = append(out.Resources, r.Resource)
+			}
 		}
 	}
 	return out, nil

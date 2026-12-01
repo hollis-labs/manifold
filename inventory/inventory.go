@@ -46,6 +46,30 @@ type Config struct {
 	// Parallel bounds concurrent repository work (default 8).
 	Parallel int
 	Now      func() time.Time
+
+	// Shape, when set, checks each app's conformance as the scan reads it (App.Shape). The
+	// conformance package provides it; nil leaves App.Shape unset.
+	Shape ShapeFunc
+	// Cerberus reads the Cerberus resources the instances are derived from (default:
+	// CerberusFromEnv, nil when it is not configured). NoCerberus reads none.
+	Cerberus   CerberusFunc
+	NoCerberus bool
+	// CerberusTag marks a resource that runs a Manifold app (default $MANIFOLD_CERBERUS_TAG,
+	// else "surface").
+	CerberusTag string
+	// Blobs keeps file contents between builds (nil = none). NewService makes one.
+	Blobs *BlobCache
+}
+
+// ShapeFunc checks one app's conformance from its repository's files: Paths are every file of
+// the repository at the app's head, and Read reads one (from the API, cached by the build).
+type ShapeFunc func(ctx context.Context, in ShapeInput) *Shape
+
+// ShapeInput is what a ShapeFunc reads.
+type ShapeInput struct {
+	App   App
+	Paths []string
+	Read  ReadFunc
 }
 
 func (c Config) withDefaults() Config {
@@ -82,6 +106,12 @@ func (c Config) withDefaults() Config {
 	if c.Now == nil {
 		c.Now = time.Now
 	}
+	if c.Cerberus == nil && !c.NoCerberus {
+		c.Cerberus = CerberusFromEnv()
+	}
+	if c.CerberusTag == "" {
+		c.CerberusTag = cerberusTag()
+	}
 	return c
 }
 
@@ -89,10 +119,10 @@ func (c Config) withDefaults() Config {
 func Build(ctx context.Context, cfg Config) (*Inventory, error) {
 	cfg = cfg.withDefaults()
 	start := cfg.Now()
-	inv := &Inventory{GeneratedAt: start.UTC(), Orgs: cfg.Orgs, Repos: []RepoStatus{}, Apps: []App{}, Instances: []Instance{}}
+	inv := &Inventory{GeneratedAt: start.UTC(), Orgs: cfg.Orgs, Repos: []RepoStatus{}, Apps: []App{}, Instances: []Instance{}, Unmanaged: []Unmanaged{}}
 	auth, warnings := resolveAuth(ctx, cfg)
 	inv.Errors = append(inv.Errors, warnings...)
-	c := &client{http: cfg.HTTP, githubAPI: cfg.GitHubAPI, goProxy: cfg.GoProxy, npmRegistry: cfg.NPMRegistry, auth: auth}
+	c := &client{http: cfg.HTTP, githubAPI: cfg.GitHubAPI, goProxy: cfg.GoProxy, npmRegistry: cfg.NPMRegistry, auth: auth, blobs: cfg.Blobs}
 	// Nothing below may carry a token out in its text.
 	defer inv.scrub(auth.secrets())
 
@@ -116,6 +146,7 @@ func Build(ctx context.Context, cfg Config) (*Inventory, error) {
 
 	statuses := make([]RepoStatus, len(repos))
 	apps := make([][]App, len(repos))
+	unmanaged := make([]*Unmanaged, len(repos))
 	sem := make(chan struct{}, cfg.Parallel)
 	var wg sync.WaitGroup
 	for i, r := range repos {
@@ -124,34 +155,49 @@ func Build(ctx context.Context, cfg Config) (*Inventory, error) {
 			defer wg.Done()
 			sem <- struct{}{}
 			defer func() { <-sem }()
-			statuses[i], apps[i] = scanRepo(ctx, c, r)
+			statuses[i], apps[i], unmanaged[i] = scanRepo(ctx, c, r, cfg.Shape)
 		}(i, r)
 	}
 
-	// The line and the instances do not depend on the repositories: fetch them meanwhile.
+	// The line, the instances file and Cerberus do not depend on the repositories: read them
+	// meanwhile. The instances are asked once the apps are known, to match resources to them.
 	lineDone := make(chan Line, 1)
 	go func() { lineDone <- c.fetchLine(ctx, SurfaceNPMPackages) }()
-	var instances []Instance
+	var fileInstances []InstanceConfig
+	var resources []Resource
+	var instErrs []string
 	instDone := make(chan struct{})
 	go func() {
 		defer close(instDone)
-		if cfg.InstancesFile == "-" {
-			return
+		if cfg.InstancesFile != "-" {
+			list, found, err := LoadInstances(cfg.InstancesFile)
+			if found {
+				inv.InstancesConfig = cfg.InstancesFile
+			}
+			if err != nil {
+				instErrs = append(instErrs, "instances: "+err.Error())
+			} else {
+				fileInstances = list
+			}
 		}
-		list, found, err := LoadInstances(cfg.InstancesFile)
-		if found {
-			inv.InstancesConfig = cfg.InstancesFile
+		if cfg.Cerberus != nil {
+			cb, err := cfg.Cerberus(ctx)
+			inv.Cerberus, resources = cb.From, cb.Resources
+			if err != nil {
+				instErrs = append(instErrs, err.Error())
+			}
 		}
-		if err != nil {
-			inv.Errors = append(inv.Errors, "instances: "+err.Error())
-			return
-		}
-		instances = probeInstances(ctx, cfg.HTTP, list, cfg.InstanceTimeout, cfg.Now)
 	}()
 
 	wg.Wait()
 	line := <-lineDone
 	<-instDone
+	inv.Errors = append(inv.Errors, instErrs...)
+	for _, u := range unmanaged {
+		if u != nil {
+			inv.Unmanaged = append(inv.Unmanaged, *u)
+		}
+	}
 
 	// Packages an app depends on that the line does not cover yet.
 	var extra []string
@@ -194,6 +240,7 @@ func Build(ctx context.Context, cfg Config) (*Inventory, error) {
 		// Cut short: what was read is partial, and a Service must not cache it.
 		return nil, fmt.Errorf("inventory: %w", err)
 	}
+	instances := runInstances(ctx, cfg, planInstances(resources, fileInstances, inv.Apps, inv.Unmanaged, cfg.CerberusTag))
 	matchInstances(inv, instances)
 	inv.Took = cfg.Now().Sub(start).Milliseconds()
 	return inv, nil
@@ -225,6 +272,9 @@ func (inv *Inventory) scrub(secrets []string) {
 func matchInstances(inv *Inventory, instances []Instance) {
 	for _, in := range instances {
 		for i := range inv.Apps {
+			if in.NoManifest {
+				break
+			}
 			a := &inv.Apps[i]
 			if !a.matches(in.App) {
 				continue
@@ -239,6 +289,30 @@ func matchInstances(inv *Inventory, instances []Instance) {
 		}
 		inv.Instances = append(inv.Instances, in)
 	}
+}
+
+// runInstances asks every planned instance for /api/version, each with its own timeout, and
+// keeps what is already known of the others (a stopped resource).
+func runInstances(ctx context.Context, cfg Config, plan []planned) []Instance {
+	out := make([]Instance, len(plan))
+	var wg sync.WaitGroup
+	for i, p := range plan {
+		if !p.probe {
+			p.inst.CheckedAt = cfg.Now().UTC()
+			out[i] = p.inst
+			continue
+		}
+		wg.Add(1)
+		go func(i int, p planned) {
+			defer wg.Done()
+			got := probe(ctx, cfg.HTTP, p.cfg, cfg.InstanceTimeout, cfg.Now)
+			got.Source, got.Resource, got.ResourceStatus = p.inst.Source, p.inst.Resource, p.inst.ResourceStatus
+			got.MatchedBy, got.NoManifest, got.UnmanagedRepo = p.inst.MatchedBy, p.inst.NoManifest, p.inst.UnmanagedRepo
+			out[i] = got
+		}(i, p)
+	}
+	wg.Wait()
+	return out
 }
 
 // matches reports whether ref names this app: its id, its repository (owner/name or name)

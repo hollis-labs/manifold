@@ -137,7 +137,8 @@ func TestParseDeployYAML(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := DeployInfo{Path: "deploy.yaml", Schema: "fleet-deploy/v1", App: "desk", Targets: []string{"linux-desk", "linux-desk-systemd"}}
+	want := DeployInfo{Path: "deploy.yaml", Schema: "fleet-deploy/v1", App: "desk", Targets: []string{"linux-desk", "linux-desk-systemd"},
+		Binaries: []string{"desk"}, Resources: []string{"desk-svc"}}
 	if !reflect.DeepEqual(d, want) {
 		t.Errorf("got %+v\nwant %+v", d, want)
 	}

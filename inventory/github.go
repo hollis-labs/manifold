@@ -68,7 +68,13 @@ func (c *client) tree(ctx context.Context, repo, sha string) (ghTree, error) {
 
 // blob is a file's bytes by its blob sha (so it is the file at the commit the tree came from).
 func (c *client) blob(ctx context.Context, repo, sha string) ([]byte, error) {
+	if raw, ok := c.blobs.get(repo, sha); ok {
+		return raw, nil
+	}
 	body, _, err := c.gh(ctx, owner(repo), "/repos/"+repo+"/git/blobs/"+url.PathEscape(sha), "application/vnd.github.raw+json")
+	if err == nil {
+		c.blobs.put(repo, sha, body)
+	}
 	return body, err
 }
 

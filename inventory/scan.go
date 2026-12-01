@@ -72,26 +72,28 @@ func nearest(files map[string]string, dir, name string) string {
 	}
 }
 
-func scanRepo(ctx context.Context, c *client, r ghRepo) (RepoStatus, []App) {
+// scanRepo reads one repository: its apps (one per manifest, each checked by shape when it is
+// set), or, when it has none, whether it looks like an app all the same (unmanaged).
+func scanRepo(ctx context.Context, c *client, r ghRepo, shape ShapeFunc) (RepoStatus, []App, *Unmanaged) {
 	st := RepoStatus{Repo: r.FullName, Private: r.Private, Archived: r.Archived, DefaultBranch: r.DefaultBranch}
 	if r.DefaultBranch == "" {
 		st.Empty = true
-		return st, nil
+		return st, nil, nil
 	}
 	sha, ok, err := c.headSHA(ctx, r.FullName, r.DefaultBranch)
 	if err != nil {
 		st.Error = err.Error()
-		return st, nil
+		return st, nil, nil
 	}
 	if !ok {
 		st.Empty = true
-		return st, nil
+		return st, nil, nil
 	}
 	st.HeadSHA = sha
 	tree, err := c.tree(ctx, r.FullName, sha)
 	if err != nil {
 		st.Error = err.Error()
-		return st, nil
+		return st, nil, nil
 	}
 	blobs := map[string]string{} // path -> blob sha
 	var paths []string
@@ -106,11 +108,11 @@ func scanRepo(ctx context.Context, c *client, r ghRepo) (RepoStatus, []App) {
 	if tree.Truncated {
 		st.Error = "the git tree is truncated: some files were not seen"
 	}
-	if len(manifests) == 0 {
-		return st, nil
-	}
-
 	f := &files{c: c, repo: r.FullName, blobs: blobs, cache: map[string]fileResult{}}
+	sort.Strings(paths)
+	if len(manifests) == 0 {
+		return st, nil, detectRepo(ctx, f, r, sha, paths, &st)
+	}
 
 	// Every package.json outside the skipped directories: the repository's npm pins.
 	var npm []NPMPin
@@ -145,7 +147,7 @@ func scanRepo(ctx context.Context, c *client, r ghRepo) (RepoStatus, []App) {
 	}
 	st.Manifests = len(apps)
 	if len(apps) == 0 {
-		return st, nil
+		return st, nil, detectRepo(ctx, f, r, sha, paths, &st)
 	}
 
 	// CI and open pull requests are the repository's, shared by its apps.
@@ -173,7 +175,30 @@ func scanRepo(ctx context.Context, c *client, r ghRepo) (RepoStatus, []App) {
 			apps[i].Errors = append(apps[i].Errors, "open prs: "+prErr.Error())
 		}
 	}
-	return st, apps
+	if shape != nil {
+		for i := range apps {
+			if apps[i].Kind != KindApp {
+				continue // a framework example builds against Surface's own source
+			}
+			apps[i].Shape = shape(ctx, ShapeInput{App: apps[i], Paths: paths, Read: f.read})
+		}
+	}
+	return st, apps, nil
+}
+
+// detectRepo is the repository as an unmanaged app when it looks like one, else nil.
+func detectRepo(ctx context.Context, f *files, r ghRepo, sha string, paths []string, st *RepoStatus) *Unmanaged {
+	reasons, errs := DetectUnmanaged(ctx, paths, f.read)
+	if len(errs) > 0 && st.Error == "" {
+		st.Error = "unmanaged detection: " + strings.Join(errs, "; ")
+	}
+	if len(reasons) == 0 {
+		return nil
+	}
+	return &Unmanaged{
+		Repo: r.FullName, RepoURL: r.HTMLURL, Private: r.Private, Archived: r.Archived,
+		DefaultBranch: r.DefaultBranch, HeadSHA: sha, Reasons: reasons,
+	}
 }
 
 // readApp reads one app manifest (manifold.yaml, or a surface.yaml) and the pins around it.
