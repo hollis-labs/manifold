@@ -80,7 +80,7 @@ export interface Instance {
   /** A running Cerberus resource that looks like a Manifold app and matches no manifest. */
   no_manifest?: boolean
   unmanaged_repo?: string
-  status: "ok" | "unauthorized" | "error" | "unreachable" | "stopped"
+  status: "ok" | "signed-in" | "unauthorized" | "error" | "unreachable" | "stopped"
   http_status?: number
   error?: string
   version?: VersionReport

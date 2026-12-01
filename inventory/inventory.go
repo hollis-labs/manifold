@@ -293,7 +293,7 @@ func matchInstances(inv *Inventory, instances []Instance) {
 
 // runInstances asks every planned instance for /api/version, each with its own timeout, and
 // keeps what is already known of the others (a stopped resource). An instance that needs to
-// show a Surface app and does not (no Surface Go version in its answer) is dropped.
+// show a Surface app and does not (no Surface version in its answer) is dropped.
 func runInstances(ctx context.Context, cfg Config, plan []planned) []Instance {
 	out := make([]Instance, len(plan))
 	keep := make([]bool, len(plan))
@@ -311,7 +311,9 @@ func runInstances(ctx context.Context, cfg Config, plan []planned) []Instance {
 			got.Source, got.Resource, got.ResourceStatus = p.inst.Source, p.inst.Resource, p.inst.ResourceStatus
 			got.MatchedBy, got.NoManifest, got.UnmanagedRepo = p.inst.MatchedBy, p.inst.NoManifest, p.inst.UnmanagedRepo
 			out[i] = got
-			keep[i] = !p.needSurface || (got.Version != nil && got.Version.SurfaceGoVersion != "")
+			// A Surface app shows its Surface Go version in /api/version or, with sign-in on,
+			// its Surface web version in the public /surface-build.json.
+			keep[i] = !p.needSurface || (got.Version != nil && (got.Version.SurfaceGoVersion != "" || got.Version.SurfaceWebVersion != ""))
 		}(i, p)
 	}
 	wg.Wait()

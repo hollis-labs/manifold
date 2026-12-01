@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -180,6 +181,7 @@ func newFakeWeb(t *testing.T) *fakeWeb {
 	// Instances.
 	f.add("http://127.0.0.1:8300/api/version", fakeResp{body: strings.Replace(read("version.json"), "858d8c0c48a6d53c9aeb9004cd530289a47fa50e", deskSHA, 1)})
 	f.add("http://127.0.0.1:8301/api/version", fakeResp{status: 401, body: `{"code":"unauthorized"}`})
+	f.add("http://127.0.0.1:8301/surface-build.json", fakeResp{status: 404, body: `not found`}) // no public build file: stays "unauthorized"
 	f.add("http://127.0.0.1:8302/api/version", fakeResp{err: errors.New("connection refused")})
 	return f
 }
@@ -548,5 +550,105 @@ func TestServiceRevalidate(t *testing.T) {
 	_ = os.WriteFile(store, []byte("{"), 0o600)
 	if inv, _ := NewService(Config{}).WithStore(store).Peek(); inv != nil {
 		t.Error("a corrupt store was loaded")
+	}
+}
+
+// An instance with sign-in on is probed with its key file as a bearer; a loose or missing key
+// file is an error that never shows the key.
+func TestProbeInstanceKeyFile(t *testing.T) {
+	const key = "sk_test_instance_key"
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer "+key {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		_, _ = w.Write([]byte(`{"app_revision":"abc","surface_go_version":"v0.28.1"}`))
+	}))
+	defer srv.Close()
+	dir := t.TempDir()
+	good := filepath.Join(dir, "good.key")
+	if err := os.WriteFile(good, []byte(key+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	loose := filepath.Join(dir, "loose.key")
+	if err := os.WriteFile(loose, []byte(key), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	got := probeInstances(ctx, srv.Client(), []InstanceConfig{
+		{App: "a", Name: "keyed", URL: srv.URL, KeyFile: good},
+		{App: "a", Name: "nokey", URL: srv.URL},
+		{App: "a", Name: "loose", URL: srv.URL, KeyFile: loose},
+		{App: "a", Name: "missing", URL: srv.URL, KeyFile: filepath.Join(dir, "none.key")},
+	}, 2*time.Second, time.Now)
+	byName := map[string]Instance{}
+	for _, in := range got {
+		byName[in.Name] = in
+	}
+	if s := byName["keyed"].Status; s != "ok" {
+		t.Errorf("keyed: %s %s", s, byName["keyed"].Error)
+	}
+	if s := byName["nokey"].Status; s != "unauthorized" {
+		t.Errorf("nokey: %s", s)
+	}
+	if e := byName["loose"].Error; !strings.Contains(e, "0600") {
+		t.Errorf("loose: %q", e)
+	}
+	if byName["missing"].Status != "error" {
+		t.Errorf("missing: %+v", byName["missing"])
+	}
+	for _, in := range got {
+		if strings.Contains(in.Error, key) {
+			t.Errorf("%s: the key leaked into an error", in.Name)
+		}
+	}
+}
+
+// An instance with sign-in on and no key file is read from its public build file.
+func TestProbeSignedInFallsBackToBuildFile(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/version":
+			w.WriteHeader(http.StatusUnauthorized)
+		case "/surface-build.json":
+			_, _ = w.Write([]byte(`{"surface_version":"0.28.4","theme_sha256":"abc"}`))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer srv.Close()
+	got := probeInstances(context.Background(), srv.Client(), []InstanceConfig{{App: "a", Name: "x", URL: srv.URL}}, 2*time.Second, time.Now)
+	in := got[0]
+	if in.Status != "signed-in" || in.Version == nil || in.Version.SurfaceWebVersion != "0.28.4" || in.Version.ThemeSHA256 != "abc" || in.Version.AppRevision != "" {
+		t.Errorf("fallback: %+v %+v", in, in.Version)
+	}
+}
+
+// A tagged Cerberus resource with no manifest is listed only when it shows a Surface app; with
+// sign-in on, its public build file is that sign.
+func TestRunInstancesSurfaceSignBehindSignIn(t *testing.T) {
+	srv := func(build bool) *httptest.Server {
+		return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			switch {
+			case r.URL.Path == "/api/version":
+				w.WriteHeader(http.StatusUnauthorized)
+			case r.URL.Path == "/surface-build.json" && build:
+				_, _ = w.Write([]byte(`{"surface_version":"0.28.5","theme_sha256":"abc"}`))
+			default:
+				w.WriteHeader(http.StatusNotFound)
+			}
+		}))
+	}
+	withBuild, without := srv(true), srv(false)
+	defer withBuild.Close()
+	defer without.Close()
+	cfg := Config{HTTP: withBuild.Client(), InstanceTimeout: 2 * time.Second, Now: time.Now}
+	plan := []planned{
+		{probe: true, needSurface: true, cfg: InstanceConfig{App: "signed", Name: "signed", URL: withBuild.URL}, inst: Instance{Source: SourceCerberus, NoManifest: true}},
+		{probe: true, needSurface: true, cfg: InstanceConfig{App: "other", Name: "other", URL: without.URL}, inst: Instance{Source: SourceCerberus, NoManifest: true}},
+	}
+	got := runInstances(context.Background(), cfg, plan)
+	if len(got) != 1 || got[0].Name != "signed" || got[0].Status != "signed-in" || !got[0].NoManifest || got[0].Source != SourceCerberus {
+		t.Errorf("kept: %+v", got)
 	}
 }

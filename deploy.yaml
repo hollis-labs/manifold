@@ -23,6 +23,9 @@ targets:
       # fleet-install skips a missing file).
       - {kind: sqlite_backup, db: ~/.local/share/surface/manifold/chat.db, dest: "{backup_dir}/manifold-{version}/chat.db"}
       - {kind: sqlite_backup, db: ~/.local/share/surface/manifold/agents/manifold/nanite.db, dest: "{backup_dir}/manifold-{version}/agents/manifold/nanite.db"}
+      # Sign-in (auth: identity): the identity signing key and the CLI's operator key.
+      - {kind: file_backup, path: ~/.local/share/surface/manifold/identity-signing.key, dest: "{backup_dir}/manifold-{version}/identity-signing.key"}
+      - {kind: file_backup, path: ~/.local/share/surface/manifold/operator.key, dest: "{backup_dir}/manifold-{version}/operator.key"}
     restart:
       - {via: cerberus, resource: manifold, verb: reload, run: true}
     health: {url: "http://127.0.0.1:8196/healthz", expect_status: [200], timeout: 60s}

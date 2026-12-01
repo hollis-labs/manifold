@@ -284,8 +284,8 @@ type Instance struct {
 	NoManifest    bool   `json:"no_manifest,omitempty"`
 	UnmanagedRepo string `json:"unmanaged_repo,omitempty"`
 	// Status is "ok", "unauthorized" (it answers, but wants a sign-in), "error" (it answered
-	// with something else), "unreachable", or "stopped" (Cerberus says it is not running, so it
-	// was not asked).
+	// with something else), "unreachable", "stopped" (Cerberus says it is not running, so it
+	// was not asked), or "signed-in" (sign-in is on and only the public build file answered).
 	Status     string         `json:"status"`
 	HTTPStatus int            `json:"http_status,omitempty"`
 	Error      string         `json:"error,omitempty"`
