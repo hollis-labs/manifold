@@ -1,0 +1,85 @@
+folio_version: "0.1"
+id: surface-desk
+version: 0.2.0
+description: A Surface desk app — a Go server on github.com/hollis-labs/surface and its page on @hollis-labs/surface-page (windows, the agent panel, cards), with a starter module
+author: hollis-labs
+license: MIT
+
+# A desk app: the Surface core and the app's own modules in one Go binary, and the page built with
+# @hollis-labs/surface-page drawing with the app's installed registry components. The Components window
+# (the gallery) is in the apps menu. Everything is one Surface release: the registry ref, the npm packages
+# and the Go module.
+#
+# It is laid out as every Surface app is: cmd/<repo_name>/surface.yaml names the app and its modules, and
+# `go tool surface generate` writes the rest of cmd/<repo_name> (main, wiring, the embedded page) and the
+# page's module list, web/src/generated/<repo_name>.ts. Those are rendered here as the generator writes
+# them, so a fresh render builds; `make generate-check` keeps them current. A module is Go in
+# modules/<id>/ and its views in modules/<id>/web/index.tsx.
+#
+# `make setup` installs the packages, every registry item (the gallery draws them all), tidies go.mod and
+# regenerates; `make check` is what CI runs; `make serve` builds and serves on 127.0.0.1:<port>.
+#
+# The modules (modules/**) and surface.yaml are the person's once generated: folio sync never writes them.
+# The rest of cmd/** and web/src/generated/** belong to `surface generate`, so folio sync leaves them too.
+
+composes:
+  - id: surface-ui
+    version: ">=0.1,<1.0"
+    source: local
+    path: ../surface-ui
+    vars:
+      kind: desk
+
+inputs:
+  - name: kind
+    type: enum
+    values: [desk]
+    default: desk
+  - name: repo_name
+    type: string
+    required: true
+    # The app id `surface generate` accepts: a lower-case letter, then up to 39 letters, digits or dashes.
+    pattern: "^[a-z][a-z0-9-]{0,39}$"
+    description: Repository, binary and app name (lowercase, hyphens allowed, at most 40 characters)
+  - name: title
+    type: string
+    default: ""
+    pattern: "^[^\\x00-\\x1f\\x7f]*$"
+    description: How a person reads the app's name (default from repo_name)
+  - name: surface_version
+    type: string
+    default: "0.28.9"
+    pattern: "^[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z]+([.-][0-9A-Za-z]+)*)?$"
+    description: The Surface release. The registry is read at the tag v<this>; @hollis-labs/surface-* and github.com/hollis-labs/surface are pinned to it exactly
+  - name: github_owner
+    type: string
+    default: hollis-labs
+    pattern: "^[A-Za-z0-9][A-Za-z0-9-]*$"
+    description: GitHub owner, for the Go module path github.com/<owner>/<repo_name>
+  - name: port
+    type: string
+    default: "8300"
+    pattern: "^[0-9]{4,5}$"
+    description: The server's loopback port
+
+computed:
+  app_title: '{{ if .inputs.title }}{{ .inputs.title }}{{ else }}{{ title (replace "-" " " .inputs.repo_name) }}{{ end }}'
+  module_path: "github.com/{{ .inputs.github_owner }}/{{ .inputs.repo_name }}"
+
+files:
+  source: ./files
+  template_suffix: .tmpl
+
+sync:
+  default: prompt
+  rules:
+    - glob: "modules/**"
+      policy: skip
+    - glob: "cmd/**"
+      policy: skip
+    - glob: "web/src/generated/**"
+      policy: skip
+    - glob: "go.mod"
+      policy: skip
+    - glob: "go.sum"
+      policy: skip
