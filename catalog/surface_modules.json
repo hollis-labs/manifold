@@ -1,5 +1,5 @@
 {
-  "surface": "v0.28.1",
+  "surface": "v0.28.3-0.20261201062633-f22681cfc657",
   "modules": [
     {
       "id": "align",
@@ -275,8 +275,44 @@
         {
           "key": "reader",
           "title": "Open pages in reader mode"
+        },
+        {
+          "key": "helper",
+          "title": "Default browser helper"
+        },
+        {
+          "key": "chromium_origins",
+          "title": "Sites to open in Chromium"
+        },
+        {
+          "key": "chromium_features",
+          "title": "Prefer Chromium browser features"
+        },
+        {
+          "key": "linux_browser",
+          "title": "Browser presentation on Linux"
+        },
+        {
+          "key": "helper_fallback",
+          "title": "Fallback when a helper is unavailable"
         }
       ]
+    },
+    {
+      "id": "browserlive",
+      "title": "Live Browser",
+      "about": "Watch an agent browser and explicitly take or release control.",
+      "package": "github.com/hollis-labs/surface/modules/browserlive",
+      "views": [
+        {
+          "id": "browserlive",
+          "title": "Live Browser",
+          "menu": true
+        }
+      ],
+      "commands": [],
+      "tools": [],
+      "settings": []
     },
     {
       "id": "builder",
