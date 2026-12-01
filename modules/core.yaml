@@ -1,0 +1,24 @@
+# Manifold's core module set: the modules every general desk app carries. An app's
+# manifold.yaml takes it with `modules: {core: default}` (the default) and leaves it with
+# `core: none` and a reason; `remove:` drops one module, with a reason.
+#
+# Cards, Cite and the agent panel are not listed: they are Surface core, in every app.
+#
+# The order is the start order of the core modules; an app's own `add:` modules start after
+# them. `available: false` marks a core module that does not exist yet: `manifold generate`
+# skips it with a warning, and an app may still `remove:` it. The change that adds the module
+# deletes the flag, and from then on every app with the core set gets it on its next generate.
+modules:
+  - id: files
+  - id: viewer
+  - id: notes
+  - id: drafts
+  - id: scratch
+  - id: diagram
+  - id: browser
+  - id: terminal
+  - id: align # with Drop Pad
+  - id: trackers
+  - id: capture
+    available: false
+    note: frag becomes capture in a later phase of the move

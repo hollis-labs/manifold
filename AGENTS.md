@@ -4,6 +4,8 @@ A Surface desk app: a Go server built on `github.com/hollis-labs/surface` (v0.27
 `@hollis-labs/surface-page` (windows that tile, tab and float, the palette, the agent panel, cards). The app's own work is its
 modules: Go in `modules/<id>/`, its views in `modules/<id>/web/index.tsx`. The app is `cmd/manifold/surface.yaml`;
 `make generate` writes the rest of `cmd/manifold` and `web/src/generated/manifold.ts` from it (commit them).
+`cmd/manifold/manifold.yaml` describes the same app as a Manifold app manifest (package `manifest/`, read by
+`manifold generate`); keep the two in step until the switch to it, which `manifest`'s TestManifoldItself checks.
 
 ## The interface
 

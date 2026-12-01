@@ -1,0 +1,16 @@
+# yaml-language-server: $schema=../../manifest/manifold.schema.json
+# Manifold, the App Manager: a Manifold app with one module of its own (modules/manifold).
+#   manifold generate -f cmd/manifold/manifold.yaml   (go run ./cmd/manifold generate)
+# writes the rest of cmd/manifold and web/src/generated/manifold.ts from this file.
+#
+# During the move, cmd/manifold/surface.yaml beside it is still what `make generate` and CI's
+# generate-check read, so the committed files are generated from that; the switch to this file
+# is a later slice.
+app: manifold
+title: Manifold
+addr: 127.0.0.1:8196
+home: manifold
+modules:
+  core: none
+  reason: "single-purpose tool: the App Manager"
+  add: [manifold]

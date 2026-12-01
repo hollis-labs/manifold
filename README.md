@@ -23,7 +23,9 @@ A Surface desk app on Surface v0.27.3: a Go server (`github.com/hollis-labs/surf
   modified, Surface Go and page versions, theme hash, and whether it runs the default-branch head).
 - **Agent tools**, both `read`: `manifold_apps` and `manifold_app` (an app id, a repository or a key).
   The command `manifold.open` opens Apps, or one app with `{app: ...}`.
-- **CLI**: `manifold apps [--json]` and `manifold drift [--json]`.
+- **CLI**: `manifold apps [--json]`, `manifold drift [--json]` and `manifold generate [-f path]`.
+- **Apps are found by their manifest**: `manifold.yaml` (preferred), or `surface.yaml` for an app that has
+  not moved yet. Each app records which one it was found by (`manifest`).
 
 It only reads. The current line comes from the Go proxy and npm. Results are kept in memory for five
 minutes; Refresh reads everything again.
@@ -97,10 +99,47 @@ The agent panel says what it needs when no model is configured; `docs/agent.md` 
 | Path | What |
 |---|---|
 | `cmd/manifold/surface.yaml` | The app: its id, title, address and modules. Everything else in `cmd/manifold` is generated from it (`make generate`), and so is `web/src/generated/manifold.ts`, the page's module list |
-| `cmd/manifold/cli.go` | `manifold apps` and `manifold drift` |
+| `cmd/manifold/manifold.yaml` | The same app as Manifold's app manifest (`core: none`, with its reason, plus `manifold`; home `manifold`). `manifold generate` reads it; until the switch, `make generate` and CI still generate from `surface.yaml` |
+| `cmd/manifold/cli.go`, `generate.go` | `manifold apps`, `manifold drift` and `manifold generate` |
+| `manifest/` | The app manifest `manifold.yaml`: its strict parser, `manifold.schema.json` for editors, the module set's expansion against the core set, module source resolution, and the call to Surface's generator |
+| `modules/core.yaml` | Manifold's core module set, in start order |
 | `modules/manifold/` | The module: Go (manifest, routes, tools) and its views in `web/` |
 | `inventory/` | The library: discovery, parsing, the line, drift, CI, instances, the cache |
 | `src/` | The page: `main.tsx`, the stylesheet and the installed registry components |
+
+## The app manifest: manifold.yaml
+
+`cmd/<app>/manifold.yaml` describes a Manifold app. `manifold generate` (with no `-f`, the one
+`cmd/*/manifold.yaml`, else the one `cmd/*/surface.yaml`) reads it and writes the app's generated files
+through Surface's generator. Unknown keys are errors; `manifest/manifold.schema.json` is the schema for
+editors (`# yaml-language-server: $schema=...`).
+
+```yaml
+app: studio
+title: Studio
+addr: 127.0.0.1:8191
+auth: identity            # or off, with reason: (not set means off until accounts become the default)
+home: assets              # the view opened on an empty desk
+modules:
+  core: default           # Manifold's core set (modules/core.yaml), or none with reason:
+  add: [media, assets, {id: tool, import: example.com/tool, web: "@tool/web"}]
+  remove:
+    - {id: terminal, reason: not a developer app}
+menu:
+  groups: [{id: create, title: Create, order: 10}]
+  items: [{view: media, group: create, order: 10}, {view: notes, hidden: true}]
+  pins: [{view: align, icon: target, label: Align}]
+dev_only: [surface.gallery]
+log: {level: info}
+```
+
+- **The module set** is the core set (or none), then `add` in order, minus `remove`. Removing a module that
+  is not in the set, adding one the core set has, and `remove`, `core: none` or `auth: off` without a
+  reason are errors. A core module marked `available: false` in `core.yaml` (capture, for now) is skipped
+  with a warning.
+- **Where a module comes from:** the app's own `modules/<id>` first, then the shared module trees in
+  `manifest.SharedModules` (Surface's modules today). An `import` or `web` in `add` wins.
+- **surface.yaml** is still read, with a deprecation warning: its modules become `core: none` plus `add`.
 
 `surface generate` resolves the views of this repository's own modules and of Surface's, which is why
 the module lives here for now rather than in a repository of its own.

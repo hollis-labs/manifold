@@ -1,0 +1,5 @@
+app: nocapture
+modules:
+  remove:
+    - {id: capture, reason: captures go to the hub}
+    - {id: browser, reason: no web pages here}

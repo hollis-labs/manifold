@@ -1,0 +1,32 @@
+{
+  "app": {
+    "Name": "single",
+    "Title": "",
+    "Addr": "",
+    "Auth": "off",
+    "Log": null,
+    "Modules": [
+      {
+        "ID": "planner",
+        "Import": "example.com/acme/modules/planner",
+        "Web": ""
+      },
+      {
+        "ID": "ext",
+        "Import": "example.com/other/ext",
+        "Web": "../other/ext/web/index.tsx"
+      },
+      {
+        "ID": "files",
+        "Import": "github.com/hollis-labs/surface/modules/files",
+        "Web": "@custom/files"
+      }
+    ],
+    "Home": "",
+    "Menu": null,
+    "DevOnly": null
+  },
+  "warnings": [
+    "modules.add: planner is listed twice; it is kept once"
+  ]
+}

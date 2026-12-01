@@ -1,0 +1,134 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/hollis-labs/manifold/manifest/manifold.schema.json",
+  "title": "Manifold app manifest (manifold.yaml)",
+  "description": "A Manifold app: its name, auth, home view, module set, menu and developer-only views. `manifold generate` reads it. Kept in sync with package manifest by its tests.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["app"],
+  "properties": {
+    "app": {
+      "description": "The binary's name: lower case letters, digits and dashes, starting with a letter.",
+      "$ref": "#/$defs/id"
+    },
+    "title": { "description": "How a person reads the app's name (default: app).", "type": "string" },
+    "addr": { "description": "The default listen address.", "type": "string" },
+    "auth": {
+      "description": "Accounts: identity (people sign in) or off. Not set means off for now; `off` written out needs a reason.",
+      "enum": ["identity", "off"]
+    },
+    "reason": { "description": "Why the app turns accounts off (with auth: off only).", "type": "string", "minLength": 1 },
+    "home": { "description": "The view opened on an empty desk at every start.", "type": "string" },
+    "modules": {
+      "description": "The module set: the core set (or none), plus add, minus remove.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "core": {
+          "description": "default: Manifold's core set (modules/core.yaml). none: no core set, with a reason.",
+          "enum": ["default", "none"]
+        },
+        "reason": { "description": "Why the app leaves the core set out (with core: none only).", "type": "string", "minLength": 1 },
+        "add": {
+          "description": "Modules on top of the core set, started after it in this order.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/moduleRef" }
+        },
+        "remove": {
+          "description": "Modules of the set the app leaves out, each with a reason.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "reason"],
+            "properties": {
+              "id": { "$ref": "#/$defs/id" },
+              "reason": { "type": "string", "minLength": 1 }
+            }
+          }
+        }
+      },
+      "if": { "properties": { "core": { "const": "none" } }, "required": ["core"] },
+      "then": { "required": ["reason"] }
+    },
+    "menu": {
+      "description": "The app's menu: groups, where each view goes, and pins.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "groups": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "title", "order"],
+            "properties": {
+              "id": { "type": "string", "minLength": 1 },
+              "title": { "type": "string", "minLength": 1 },
+              "parent": { "description": "Another group's id (default: top level).", "type": "string" },
+              "order": { "type": "integer" }
+            }
+          }
+        },
+        "items": {
+          "description": "Placement of views. A view not listed takes its module's suggested group.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["view"],
+            "properties": {
+              "view": { "type": "string", "minLength": 1 },
+              "group": { "type": "string" },
+              "order": { "type": "integer" },
+              "hidden": { "type": "boolean" },
+              "title": { "type": "string" }
+            }
+          }
+        },
+        "pins": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["view", "icon", "label"],
+            "properties": {
+              "view": { "type": "string", "minLength": 1 },
+              "args": { "type": "object" },
+              "icon": { "type": "string", "minLength": 1 },
+              "label": { "type": "string", "minLength": 1 }
+            }
+          }
+        }
+      }
+    },
+    "dev_only": {
+      "description": "Views shown only in developer mode.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "log": { "description": "Substrate's logging block, passed through.", "type": "object" }
+  },
+  "if": { "properties": { "auth": { "const": "off" } }, "required": ["auth"] },
+  "then": { "required": ["reason"] },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,39}$" },
+    "moduleRef": {
+      "description": "A module id, or a mapping that names where the module comes from (import and web win over the sources).",
+      "oneOf": [
+        { "$ref": "#/$defs/id" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id"],
+          "properties": {
+            "id": { "$ref": "#/$defs/id" },
+            "import": { "description": "The Go import path.", "type": "string" },
+            "web": { "description": "The page entry: a path from the repository root, or an @-specifier.", "type": "string" }
+          }
+        }
+      ]
+    }
+  }
+}

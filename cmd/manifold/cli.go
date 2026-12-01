@@ -13,18 +13,24 @@ import (
 	"time"
 
 	"github.com/hollis-labs/manifold/inventory"
+	"github.com/hollis-labs/manifold/manifest"
 	"github.com/hollis-labs/manifold/modules/manifold"
 )
 
-// `manifold apps` and `manifold drift` run before the Surface app starts: main.go is
-// generated and Surface's app.Main has no hook for an app's own commands, so they are taken
-// here (as hollis-labs/exo takes `exo hub`). Every other argument goes on to the app.
+// `manifold apps`, `manifold drift` and `manifold generate` run before the Surface app starts:
+// main.go is generated and Surface's app.Main has no hook for an app's own commands, so they
+// are taken here (as hollis-labs/exo takes `exo hub`). Every other argument goes on to the app.
 func init() {
-	if len(os.Args) < 2 || (os.Args[1] != "apps" && os.Args[1] != "drift") {
+	if len(os.Args) < 2 || (os.Args[1] != "apps" && os.Args[1] != "drift" && os.Args[1] != "generate") {
 		return
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
-	code := runCLI(ctx, os.Args[1], os.Args[2:], os.Stdout, os.Stderr, inventory.Build)
+	var code int
+	if os.Args[1] == "generate" {
+		code = runGenerate(ctx, os.Args[2:], os.Stdout, os.Stderr, manifest.Options{})
+	} else {
+		code = runCLI(ctx, os.Args[1], os.Args[2:], os.Stdout, os.Stderr, inventory.Build)
+	}
 	stop()
 	os.Exit(code)
 }

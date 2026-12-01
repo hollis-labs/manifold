@@ -1,0 +1,7 @@
+app: legacy
+title: Legacy
+addr: 127.0.0.1:8301
+modules:
+  - notes
+  - files
+  - {id: ext, import: example.com/other/ext}
