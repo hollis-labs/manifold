@@ -107,10 +107,10 @@ github.com/hollis-labs/substrate v0.1.1-0.20261129211305-786189ce2e4c h1:ztm9CQc
 github.com/hollis-labs/substrate v0.1.1-0.20261129211305-786189ce2e4c/go.mod h1:hdokO/7sysmF+Pv2ryqvgOmk8gHTdBduf5oye8Ze/pM=
 github.com/hollis-labs/substrate/folio v0.0.0-20261129211305-786189ce2e4c h1:SLKetZfHk5YB4V+dHBNemuaLed0tJurD0ZWxnw+lo+c=
 github.com/hollis-labs/substrate/folio v0.0.0-20261129211305-786189ce2e4c/go.mod h1:2tkKjB6zq8ucDhDc0XkfyejCJ+OlIUiFQw5gx88sCWQ=
-github.com/hollis-labs/surface v0.28.0 h1:cqxvLfmfPSM5kJ70T/P8/mnayjUNiEZkFbsZFK/GmOM=
-github.com/hollis-labs/surface v0.28.0/go.mod h1:fkD0WU6WM+3pveY68ZpTtk/EvN6Ef+NHBUKRtpaORzA=
-github.com/hollis-labs/surface/scaffolding v0.0.0-20261201021336-bdc210641a35 h1:xYiSfMWXlkpL6Fe+lYzHhs98tfVS+krIz5k8l5NMlLY=
-github.com/hollis-labs/surface/scaffolding v0.0.0-20261201021336-bdc210641a35/go.mod h1:9No2bk+U+KZV2DH6QxzElxzOkwLBcZr4s+ilcGMvnJo=
+github.com/hollis-labs/surface v0.28.1 h1:bl3jssTSZifPpkHcl7ozFnvWn+F3FmC439Eh+YFd3Fo=
+github.com/hollis-labs/surface v0.28.1/go.mod h1:fkD0WU6WM+3pveY68ZpTtk/EvN6Ef+NHBUKRtpaORzA=
+github.com/hollis-labs/surface/scaffolding v0.0.0-20261201033928-0ceb8e2e63fd h1:x973h7dKqWytK4n8F7breaqnAOalVsjdK0RnXnMHd8I=
+github.com/hollis-labs/surface/scaffolding v0.0.0-20261201033928-0ceb8e2e63fd/go.mod h1:9No2bk+U+KZV2DH6QxzElxzOkwLBcZr4s+ilcGMvnJo=
 github.com/inconshreveable/mousetrap v1.1.0 h1:wN+x4NVGpMsO7ErUn/mUI3vEoE6Jt13X2s0bqwp9tc8=
 github.com/inconshreveable/mousetrap v1.1.0/go.mod h1:vpF70FUmC8bwa3OWnCshd2FqLfsEA9PFc4w1p2J65bw=
 github.com/invopop/jsonschema v0.14.0 h1:MHQqLhvpNUZfw+hM3AZDYK7jxO8FZoQeQM77g8iyZjg=
