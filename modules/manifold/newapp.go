@@ -25,7 +25,7 @@ var newAppEngine = func() (*newapp.Engine, error) { return newapp.New(newapp.Opt
 var newApps sync.Map // *mod -> *newapp.Engine
 
 // newAppKeyFiles are the files the tool returns the contents of, by base name.
-var newAppKeyFiles = map[string]bool{"surface.yaml": true, "go.mod": true, "package.json": true, "deploy.yaml": true, ".cerberus.yaml": true}
+var newAppKeyFiles = map[string]bool{"manifold.yaml": true, "surface.yaml": true, "go.mod": true, "package.json": true, "deploy.yaml": true, ".cerberus.yaml": true}
 
 // newAppToolContent caps each key file the tool returns.
 const newAppToolContent = 4 << 10
@@ -152,12 +152,12 @@ func toolResult(p *newapp.Preview) NewAppToolResult {
 func (m *mod) newAppTools() []module.Tool {
 	return []module.Tool{{
 		Name: "manifold_new_app_preview", Level: module.LevelRead,
-		Description: "Preview the files a new Manifold app would start with: Folio renders a preset (surface-desk for a desk app with a Go server and surface.yaml, surface-app for a plain web app) with its inputs " +
-			"in a temporary directory that is removed afterwards. Returns every file's path and size, the contents of the key files (surface.yaml, go.mod, package.json, deploy.yaml, .cerberus.yaml; about 4 KB each), " +
+		Description: "Preview the files a new Manifold app would start with: Folio renders a preset (manifold-desk for a maintained desk app, surface-desk for a legacy desk, surface-app for a plain web app) with its inputs " +
+			"in a temporary directory that is removed afterwards. Returns every file's path and size, the contents of the key files (manifold.yaml, surface.yaml, go.mod, package.json, deploy.yaml, .cerberus.yaml; about 4 KB each), " +
 			"warnings, errors and the commands a person would run to create it. Preview only: nothing is created, no repository, no remote, nothing on GitHub. " +
-			"surface_version defaults to the Surface release Manifold is built on.",
+			"Each preset retains its compatible SDK default; app pins are independent.",
 		Input: json.RawMessage(`{"type":"object","required":["preset","inputs"],"properties":{` +
-			`"preset":{"type":"string","description":"Preset id: surface-desk or surface-app (GET /newapp/presets lists them with their inputs)."},` +
+			`"preset":{"type":"string","description":"Preset id: manifold-desk (maintained), surface-desk (legacy), or surface-app (GET /newapp/presets lists them with their inputs)."},` +
 			`"source":{"type":"string","enum":["surface","folio"],"description":"Where the preset comes from; optional."},` +
 			`"inputs":{"type":"object","description":"The preset's inputs by name, e.g. {\"repo_name\":\"demo\"}; missing ones take their defaults.","additionalProperties":true}}}`),
 		Describe: func(in json.RawMessage) string {

@@ -3,7 +3,7 @@
 // really create it.
 //
 // It is preview only. Folio renders the preset as a library, from presets compiled into this
-// binary (Folio's own and Surface's pack, both at the versions go.mod pins), into a temporary
+// binary (Folio's own and Manifold's desk pack, both at the versions go.mod pins), into a temporary
 // directory that is removed before the answer returns. Nothing here creates a repository, a
 // remote or anything on GitHub, runs a command, or reads a preset from the host.
 package newapp
@@ -26,17 +26,18 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/hollis-labs/substrate/folio"
-	"github.com/hollis-labs/substrate/folio/service"
+	"github.com/hollis-labs/manifold/folio"
+	"github.com/hollis-labs/manifold/folio/service"
 )
 
-//go:generate go run ../internal/modversions -gomod ../go.mod -pkg newapp -out versions_gen.go SurfaceModVersion=github.com/hollis-labs/surface SurfacePackVersion=github.com/hollis-labs/surface/scaffolding FolioVersion=github.com/hollis-labs/substrate/folio SubstrateVersion=github.com/hollis-labs/substrate
+//go:generate go run ../internal/modversions -gomod ../go.mod -pkg newapp -out versions_gen.go -bom-go-floor SurfaceModVersion=github.com/hollis-labs/surface SurfacePackVersion=github.com/hollis-labs/manifold/scaffolding FolioVersion=github.com/hollis-labs/manifold/folio SubstrateVersion=github.com/hollis-labs/substrate
 
-// SurfaceVersion is the Surface release this binary is built on, without the leading v. Its
-// preset pack (github.com/hollis-labs/surface/scaffolding at the commit tagged with it) is the
-// one compiled in, so it is also the default surface_version of a new app. The versions come
-// from go.mod through versions_gen.go: a version move only needs go generate.
+// SurfaceVersion is this producer's SDK release, not every preset's default.
 var SurfaceVersion = strings.TrimPrefix(SurfaceModVersion, "v")
+
+// GeneratorVersion is the published CLI supporting modules.sources, independently
+// of the factory release. An explicit render input may select another release.
+const GeneratorVersion = "v0.1.0"
 
 // Limits.
 const (
@@ -50,7 +51,7 @@ const (
 
 // Sources of a preset.
 const (
-	SourceSurface = "surface" // Surface's preset pack
+	SourceSurface = "surface" // historical wire ID for the maintained/legacy desk preset pack
 	SourceFolio   = "folio"   // Folio's bundled presets
 )
 
@@ -75,7 +76,7 @@ type Preset struct {
 	Version     string  `json:"version"`
 	Description string  `json:"description"`
 	Inputs      []Input `json:"inputs"`
-	// Desk is true for a preset whose app has a Go server, so a surface.yaml: what Manifold
+	// Desk is true for a preset whose app has a Go server, so an app manifest: what Manifold
 	// lists as an app. A plain web app (surface-app) has neither.
 	Desk bool `json:"desk"`
 }

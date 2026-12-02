@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"golang.org/x/mod/modfile"
 	"gopkg.in/yaml.v3"
 )
 
@@ -39,17 +40,20 @@ func empty(t *testing.T, dir string) {
 func TestPresets(t *testing.T) {
 	e, _ := engine(t)
 	ps := e.Presets()
-	var ids []string
+	byID := map[string]Preset{}
 	for _, p := range ps {
-		ids = append(ids, p.ID+"/"+p.Source)
+		byID[p.ID] = p
 	}
-	// Folio's own presets compose only Folio's layers, so none is a Surface app; the pack's
-	// surface-ui is a layer.
-	if strings.Join(ids, ",") != "surface-desk/surface,surface-app/surface" {
-		t.Fatalf("presets: %v", ids)
+	for _, id := range []string{"manifold-desk", "surface-desk", "surface-app"} {
+		if _, ok := byID[id]; !ok {
+			t.Fatalf("missing supported preset %s", id)
+		}
 	}
-	desk := ps[0]
-	if !desk.Desk || ps[1].Desk || desk.Version == "" || desk.Description == "" {
+	if ps[0].ID != "manifold-desk" {
+		t.Fatalf("preferred preset: %s", ps[0].ID)
+	}
+	desk := byID["surface-desk"]
+	if !desk.Desk || byID["surface-app"].Desk || desk.Version == "" || desk.Description == "" {
 		t.Errorf("surface-desk: %+v", desk)
 	}
 	in := map[string]Input{}
@@ -59,8 +63,8 @@ func TestPresets(t *testing.T) {
 	if r := in["repo_name"]; !r.Required || r.Type != "string" || r.Pattern == "" {
 		t.Errorf("repo_name: %+v", r)
 	}
-	if v := in["surface_version"]; v.Default != SurfaceVersion {
-		t.Errorf("surface_version default %v, want the pinned %s", v.Default, SurfaceVersion)
+	if v := in["surface_version"]; v.Default != "0.28.9" {
+		t.Errorf("surface_version default %v, want the pinned %s", v.Default, "0.28.9")
 	}
 	if k := in["kind"]; k.Type != "enum" || len(k.Enum) != 1 || k.Enum[0] != "desk" {
 		t.Errorf("kind: %+v", k)
@@ -76,7 +80,7 @@ func TestPreviewSurfaceDesk(t *testing.T) {
 	if p.Preset != "surface-desk" || p.Source != SourceSurface || p.Version == "" {
 		t.Errorf("preset: %s %s %s", p.Preset, p.Source, p.Version)
 	}
-	if p.Inputs["repo_name"] != "demo" || p.Inputs["surface_version"] != SurfaceVersion || p.Inputs["kind"] != "desk" || p.Inputs["port"] != "8300" {
+	if p.Inputs["repo_name"] != "demo" || p.Inputs["surface_version"] != "0.28.9" || p.Inputs["kind"] != "desk" || p.Inputs["port"] != "8300" {
 		t.Errorf("resolved inputs: %v", p.Inputs)
 	}
 	if len(p.Errors) != 0 {
@@ -109,9 +113,9 @@ func TestPreviewSurfaceDesk(t *testing.T) {
 	if !ok || gomod.Layer != "surface-desk" {
 		t.Fatalf("go.mod: %+v", gomod)
 	}
-	if !strings.Contains(gomod.Content, "\nrequire github.com/hollis-labs/surface "+SurfaceModVersion+"\n") ||
+	if !strings.Contains(gomod.Content, "\nrequire github.com/hollis-labs/surface "+"v0.28.9"+"\n") ||
 		!strings.HasPrefix(gomod.Content, "module github.com/hollis-labs/demo\n") {
-		t.Errorf("go.mod does not pin Surface at %s exactly:\n%s", SurfaceModVersion, gomod.Content)
+		t.Errorf("go.mod does not pin Surface at %s exactly:\n%s", "v0.28.9", gomod.Content)
 	}
 	for path, layer := range map[string]string{
 		"package.json": "surface-ui", "ui.lock.json": "surface-ui", "Makefile": "surface-ui",
@@ -125,8 +129,8 @@ func TestPreviewSurfaceDesk(t *testing.T) {
 	if _, ok := p.File("main.go"); ok {
 		t.Error("a root main.go: the app's main is cmd/demo/main.go")
 	}
-	if pj, _ := p.File("package.json"); !strings.Contains(pj.Content, `"`+SurfaceVersion+`"`) {
-		t.Errorf("package.json does not pin the Surface packages at %s:\n%s", SurfaceVersion, pj.Content)
+	if pj, _ := p.File("package.json"); !strings.Contains(pj.Content, `"`+"0.28.9"+`"`) {
+		t.Errorf("package.json does not pin the Surface packages at %s:\n%s", "0.28.9", pj.Content)
 	}
 
 	var bytes int64
@@ -145,8 +149,8 @@ func TestPreviewSurfaceDesk(t *testing.T) {
 	}
 	steps := strings.Join(p.NextSteps, "\n")
 	for _, want := range []string{
-		"folio@" + FolioVersion + " --preset-pack surface-v" + SurfaceVersion + "/scaffolding new surface-desk demo --non-interactive --yes",
-		"--input repo_name=demo", "--input surface_version=" + SurfaceVersion,
+		"folio@" + FolioVersion + " --preset-pack manifold-scaffolding/scaffolding new surface-desk demo --non-interactive --yes",
+		"--input repo_name=demo", "--input surface_version=" + "0.28.9",
 		"make setup", "go tool surface generate -f cmd/demo/surface.yaml", "make check",
 	} {
 		if !strings.Contains(steps, want) {
@@ -243,7 +247,7 @@ func TestPreviewSurfaceApp(t *testing.T) {
 		t.Error("no src/App.tsx")
 	}
 	w := strings.Join(p.Warnings, "\n")
-	for _, want := range []string{"no Go server", "surface_version 0.27.2 is not v" + SurfaceVersion, `input "extra" is not declared`} {
+	for _, want := range []string{"no Go server", "surface_version 0.27.2 differs from this preset", `input "extra" is not declared`} {
 		if !strings.Contains(w, want) {
 			t.Errorf("warnings lack %q: %v", want, p.Warnings)
 		}
@@ -451,12 +455,118 @@ func TestVersionsMatchGoMod(t *testing.T) {
 	mod := string(b)
 	for _, want := range []string{
 		"github.com/hollis-labs/surface v" + SurfaceVersion + "\n",
-		"github.com/hollis-labs/surface/scaffolding " + SurfacePackVersion + "\n",
-		"github.com/hollis-labs/substrate/folio " + FolioVersion + "\n",
+		"github.com/hollis-labs/manifold/scaffolding " + SurfacePackVersion + "\n",
+		"github.com/hollis-labs/manifold/folio " + FolioVersion + "\n",
 		"github.com/hollis-labs/substrate " + SubstrateVersion + "\n",
 	} {
 		if !strings.Contains(mod, want) {
 			t.Errorf("go.mod does not require %q", strings.TrimSpace(want))
 		}
 	}
+}
+
+// A maintained composition remains app-owned; the preview must not insert a
+// second generator manifest or silently couple its SDK to the producer.
+func TestPreviewManifoldDesk(t *testing.T) {
+	e, dir := engine(t)
+	for _, shared := range []string{"", "notes"} {
+		t.Run("shared="+shared, func(t *testing.T) {
+			p, err := e.Preview(context.Background(), Request{Preset: "manifold-desk", Inputs: map[string]any{"repo_name": "demo", "shared_modules": shared}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(p.Errors) != 0 {
+				t.Fatal(p.Errors)
+			}
+			if _, ok := p.File("cmd/demo/surface.yaml"); ok {
+				t.Fatal("modern app acquired a legacy manifest")
+			}
+			file, ok := p.File("cmd/demo/manifold.yaml")
+			if !ok {
+				t.Fatal("missing app composition")
+			}
+			var man struct {
+				App, Auth, Home string
+				Modules         struct {
+					Core    string
+					Sources []struct {
+						Module, Catalog string
+						WebPrefix       string `yaml:"web_prefix"`
+					}
+					Add []string
+				}
+			}
+			if err := yaml.Unmarshal([]byte(file.Content), &man); err != nil {
+				t.Fatal(err)
+			}
+			if man.App != "demo" || man.Auth != "identity" || man.Home != "start" || man.Modules.Core != "none" {
+				t.Fatalf("composition: %+v", man)
+			}
+			if shared == "" {
+				if len(man.Modules.Sources) != 0 || strings.Join(man.Modules.Add, ",") != "start" {
+					t.Fatalf("implicit shared selection: %+v", man.Modules)
+				}
+			} else {
+				if len(man.Modules.Sources) != 1 || man.Modules.Sources[0].Module != "github.com/hollis-labs/manifold-modules" || strings.Join(man.Modules.Add, ",") != "start,notes" {
+					t.Fatalf("selected composition: %+v", man.Modules)
+				}
+			}
+			runtime, _ := p.File("go.mod")
+			mod, err := modfile.Parse("go.mod", []byte(runtime.Content), nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			selected := map[string]string{}
+			for _, dep := range mod.Require {
+				selected[dep.Mod.Path] = dep.Mod.Version
+			}
+			if selected["github.com/hollis-labs/surface"] != "v0.29.0" || selected["github.com/hollis-labs/manifold"] != "" {
+				t.Fatalf("runtime graph: %+v", selected)
+			}
+			if (selected["github.com/hollis-labs/manifold-modules"] != "") != (shared != "") {
+				t.Fatalf("collection selection: %+v", selected)
+			}
+			tools, _ := p.File("tools/go.mod")
+			toolMod, err := modfile.Parse("tools/go.mod", []byte(tools.Content), nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(toolMod.Require) != 1 || toolMod.Require[0].Mod.Path != "github.com/hollis-labs/manifold" || toolMod.Require[0].Mod.Version != GeneratorVersion {
+				t.Fatalf("isolated CLI: %+v", toolMod.Require)
+			}
+			if mod.Go.Version != GoFloor || toolMod.Go.Version != GoFloor {
+				t.Fatal("factory did not supply selected BOM floor")
+			}
+			steps := strings.Join(p.NextSteps, "\n")
+			if strings.Contains(steps, "substrate/folio") || strings.Contains(steps, "go tool surface generate") || !strings.Contains(steps, "scaffolding/"+SurfacePackVersion) {
+				t.Fatalf("reproduction: %s", steps)
+			}
+		})
+	}
+	empty(t, dir)
+}
+
+func TestLegacyExplicitSDKChoice(t *testing.T) {
+	e, _ := engine(t)
+	p, err := e.Preview(context.Background(), Request{Preset: "surface-desk", Inputs: map[string]any{"repo_name": "demo", "surface_version": "0.28.8"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(p.Errors) != 0 {
+		t.Fatal(p.Errors)
+	}
+	file, _ := p.File("go.mod")
+	mod, err := modfile.Parse("go.mod", []byte(file.Content), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, dep := range mod.Require {
+		if dep.Mod.Path == "github.com/hollis-labs/surface" {
+			if dep.Mod.Version != "v0.28.8" {
+				t.Fatalf("explicit SDK replaced: %s", dep.Mod.Version)
+			}
+			return
+		}
+	}
+	t.Fatal("missing selected SDK")
 }

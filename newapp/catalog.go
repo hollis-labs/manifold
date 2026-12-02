@@ -6,30 +6,30 @@ import (
 	"path"
 	"sort"
 
-	"github.com/hollis-labs/substrate/folio"
-	"github.com/hollis-labs/substrate/folio/service"
-	"github.com/hollis-labs/surface/scaffolding"
+	"github.com/hollis-labs/manifold/folio"
+	"github.com/hollis-labs/manifold/folio/service"
+	"github.com/hollis-labs/manifold/scaffolding"
 )
 
-// catalog is Folio's bundled presets with Surface's pack mounted beside them, as
-// `folio --preset-pack <surface>/scaffolding` sees them. Both are compiled in.
+// catalog is Folio's bundled presets with Manifold's desk pack mounted beside them, as
+// `folio --preset-pack <manifold>/scaffolding` sees them. Both are compiled in.
 func catalog() (fs.FS, error) {
 	cat, err := folio.WithPresetPacks(folio.BundledPresets, scaffolding.Presets)
 	if err != nil {
-		return nil, fmt.Errorf("mount Surface's preset pack on Folio's presets: %w", err)
+		return nil, fmt.Errorf("mount Manifold's preset pack on Folio's presets: %w", err)
 	}
 	return cat, nil
 }
 
-// listPresets is what can start a Manifold app: every preset of Surface's pack that is not a
-// layer (surface-desk, surface-app), and every Folio preset that is not a layer and composes
+// listPresets is what can start a Manifold app: every preset of the desk pack that is not a
+// layer (manifold-desk, surface-desk, surface-app), and every Folio preset that is not a layer and composes
 // one of the pack's presets (none at the pinned versions: Folio's presets compose only
 // Folio's layers, so a Substrate app or a Go library is not a Surface app).
 func listPresets(cat fs.FS) ([]Preset, error) {
 	surface := map[string]bool{}
 	entries, err := fs.ReadDir(scaffolding.Presets, "presets")
 	if err != nil {
-		return nil, fmt.Errorf("read Surface's preset pack: %w", err)
+		return nil, fmt.Errorf("read Manifold's preset pack: %w", err)
 	}
 	for _, e := range entries {
 		if e.IsDir() {
@@ -63,10 +63,14 @@ func listPresets(cat fs.FS) ([]Preset, error) {
 		p := Preset{ID: lp.Preset.ID, Source: src, Version: lp.Preset.Version, Description: lp.Preset.Description, Inputs: []Input{}}
 		for _, in := range lp.Preset.Inputs {
 			i := Input{Name: in.Name, Type: in.Type, Required: in.Required, Default: in.Default, Description: in.Description, Enum: in.Values, Pattern: in.Pattern}
-			if src == SourceSurface && in.Name == "surface_version" {
-				// The pack's own default is a placeholder: a new app is on the release whose
-				// pack renders it.
-				i.Default = SurfaceVersion
+			// Keep each preset's own compatible SDK default.
+			if e.Name() == "manifold-desk" {
+				switch in.Name {
+				case "go_version":
+					i.Default = GoFloor
+				case "manifold_version":
+					i.Default = GeneratorVersion
+				}
 			}
 			if in.Name == "kind" && in.Default == "desk" {
 				p.Desk = true
@@ -108,6 +112,9 @@ func listPresets(cat fs.FS) ([]Preset, error) {
 		out = append(out, l.p)
 	}
 	sort.Slice(out, func(i, j int) bool {
+		if (out[i].ID == "manifold-desk") != (out[j].ID == "manifold-desk") {
+			return out[i].ID == "manifold-desk"
+		}
 		if out[i].Desk != out[j].Desk {
 			return out[i].Desk
 		}

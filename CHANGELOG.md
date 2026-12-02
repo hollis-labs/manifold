@@ -1,8 +1,10 @@
 # Changelog
 
-## Unreleased
+## [0.2.0] - 2026-12-02
 
-- Add history-preserving independent Folio and scaffolding modules. Folio has its first destination release; the new Manifold desk preset and root creation-path cutover remain staged. Existing apps and legacy presets retain their pins.
+- Consume the published destination Folio and scaffolding modules in the existing new-app UI/tool preview and reproduction path. Prefer the maintained identity-enabled desk, retain explicit legacy choices and SDK defaults, derive the Go floor from the selected BOM, and isolate the published generator tool.
+- Patch Vite to 7.3.8.
+- Add history-preserving independent Folio and scaffolding modules with their first destination releases. Existing apps and legacy presets retain their pins; source/seat/deployment cutover remains separate.
 
 ## [0.1.0] - 2026-12-02
 

@@ -6,13 +6,15 @@ require github.com/hollis-labs/surface v0.29.0
 
 require (
 	github.com/hollis-labs/manifold-modules v0.1.0
+	github.com/hollis-labs/manifold/folio v0.1.0
+	github.com/hollis-labs/manifold/scaffolding v0.1.0
 	github.com/hollis-labs/substrate v0.1.1-0.20261201061028-6f985c952f12
-	github.com/hollis-labs/substrate/folio v0.0.0-20261129211305-786189ce2e4c
-	github.com/hollis-labs/surface/scaffolding v0.0.0-20261201144731-8246b94db04c
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.2
 	golang.org/x/mod v0.42.0
 	gopkg.in/yaml.v3 v3.0.1
 )
+
+require github.com/pelletier/go-toml/v2 v2.2.4 // indirect
 
 require (
 	github.com/anthropics/anthropic-sdk-go v1.71.0 // indirect
@@ -37,7 +39,6 @@ require (
 	github.com/google/jsonschema-go v0.4.3 // indirect
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/grpc-ecosystem/grpc-gateway/v2 v2.30.0 // indirect
-	github.com/hollis-labs/go-materialize v0.0.0-20260918203624-4190b433a343 // indirect
 	github.com/hollis-labs/libs/agent/agentdir v0.6.0 // indirect
 	github.com/hollis-labs/libs/agent/chat v0.4.0 // indirect
 	github.com/hollis-labs/libs/agent/core v0.5.0 // indirect
