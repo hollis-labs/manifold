@@ -8,6 +8,10 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Reconcile destination release instructions with implemented inspect/sync, the
+  root-derived Substrate framework pin and independent Folio/pack release order.
+  Source maintenance, installed CLI cutover and deprecation/removal remain separate.
+
 - Generated class 2 MCP credential/scope tests now address a loopback host,
   matching the MCP transport’s host guard. The default `httptest` host was
   rejected before valid credentials could reach the scope checks; production

@@ -5,7 +5,7 @@ Preset-driven project scaffolding for the hollis-labs portfolio.
 `folio new <preset> <target-dir>` renders a typed preset (YAML manifest +
 text/template tree) into a new project directory, with a `.folio.yaml`
 breadcrumb recording exactly what was generated so the project can be
-re-rendered later (and, in a future release, synced when the preset evolves).
+inspected and synced later when the preset evolves.
 
 ## Preparation status
 
@@ -33,8 +33,9 @@ Add `--json` to either for machine-readable output. A preset marked `[layer]`
 (`layer_only: true` in its `preset.yaml`) exists to be composed by other presets.
 
 `folio new` / `folio plan` / `folio preset validate` all understand
-`composes:`. Sync, post-render Hadron hooks, federated git-URL preset
-sources, and Folio’s own MCP / HTTP surfaces are deliberately deferred; see
+`composes:`. `folio inspect` and `folio sync` support existing generated projects.
+Post-render Hadron hooks, federated git-URL preset sources, and Folio’s own
+MCP / HTTP surfaces are deliberately deferred; see
 [`CHANGELOG.md`](./CHANGELOG.md) for the full deferred list.
 
 ## Substrate apps
@@ -224,7 +225,7 @@ filesystem is a secret-leak and reproducibility risk under that model.
 ## Development
 
 ```sh
-make test       # go test -race ./...
+make test-race  # go test -race ./...
 make vet        # go vet ./...
 make lint       # golangci-lint run
 make vuln       # govulncheck ./...
@@ -251,6 +252,29 @@ in a scratch copy and requires exactly that check to fail. Manifold’s root
 `.github/workflows/folio-checks.yml` runs the checks and takes
 `FOLIO_SUBSTRATE_VERSION` from `manifold pins substrate-version`; no separate
 framework-version constant is maintained in CI.
+
+## Destination release checks
+
+From the Manifold repository root, run `make folio-check` with the linter version
+in `folio/platform-pins.yaml` installed. This requires the framework tests and
+selects their Substrate version from the root requirement. Also run `make lint`
+and `make vuln` in this module using the BOM-pinned tool versions, and the root
+public source/history scan. Use isolated runtime home/config/data/cache directories;
+these checks do not need live GitHub mutation, provider credentials or a running app.
+There is no nested Folio AGENTS.md; the repository's instructions apply.
+
+After review and green CI, the maintainer chooses a clean main commit and publishes
+an immutable `folio/vX.Y.Z` tag in `hollis-labs/manifold`. Verify the actual version
+from a fresh consumer module and install `github.com/hollis-labs/manifold/folio/cmd/folio`
+at that version. The existing `folio.Version` is breadcrumb metadata; record the
+actual Git/module version as release evidence as well. No destination tag is
+claimed by these instructions. Only then switch the independent pack's Folio
+imports/pin and publish the pack; root new-app integration follows those releases.
+
+Publishing this module does not remove Substrate's source or transfer active
+maintenance, seats or Registry ownership. The source Lead's Folio deprecation tag
+must precede source removal, and verified Manifold live cutover must precede the
+separate source cleanup. See [cutover guidance](docs/cutover-plan.md).
 
 ## License
 
@@ -298,8 +322,8 @@ framework scaffolding. Local user-preset lookup keeps its existing precedence.
 
 Packs share the virtual `presets/` root with built-ins. Existing relative
 composition paths, declared IDs and version constraints are checked across that
-root. Generic layers remain in Folio; the three `surface-*` presets live in
-Manifold’s independent `scaffolding` module. The API equivalent is
+root. Generic layers remain in Folio; the legacy `surface-*` presets and the separate
+`manifold-desk` path live in Manifold’s independent `scaffolding` module. The API equivalent is
 `folio.WithPresetPacks(bundledFS, packFS...)`; pass the result as `BundledFS`.
 
 Use a pinned checkout or an extracted, verified release pack. Folio does not
@@ -316,8 +340,8 @@ The destination module is `github.com/hollis-labs/manifold/folio`. Build and tes
 from this directory. The root app still consumes the published source Folio until
 the destination is released. Current publisher/maintenance assignments, including
 the source descriptor, stay in force until verified cutover.
-The built-in presets are generic/framework scaffolding. The three Surface
-presets now live at `hollis-labs/manifold/scaffolding/presets/`; examples earlier
+The built-in presets are generic/framework scaffolding. The Surface and Manifold desk
+presets live at `hollis-labs/manifold/scaffolding/presets/`; examples earlier
 in this document that name Surface require that explicit pack:
 
 ```sh
