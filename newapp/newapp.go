@@ -119,6 +119,7 @@ type Preview struct {
 	Warnings    []string       `json:"warnings"`
 	Errors      []string       `json:"errors"`
 	NextSteps   []string       `json:"next_steps"`
+	Steps       []Step         `json:"steps"`
 }
 
 // File returns the file at path.
@@ -257,7 +258,7 @@ func (e *Engine) Preview(ctx context.Context, req Request) (*Preview, error) {
 
 	out := &Preview{
 		Preset: p.ID, Source: p.Source, Version: p.Version, Inputs: inputs,
-		Files: []File{}, Warnings: warnings, Errors: []string{},
+		Files: []File{}, Warnings: warnings, Errors: []string{}, Steps: []Step{},
 	}
 	if r.err != nil {
 		var se *service.Error
