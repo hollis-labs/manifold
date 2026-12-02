@@ -8,13 +8,16 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"flag"
 	"fmt"
 	"go/format"
 	"os"
+	"path/filepath"
 	"sort"
 	"strings"
 
+	"github.com/hollis-labs/manifold/internal/pins"
 	"golang.org/x/mod/modfile"
 )
 
@@ -22,6 +25,7 @@ func main() {
 	gomod := flag.String("gomod", "go.mod", "the go.mod to read")
 	pkg := flag.String("pkg", "", "the package of the generated file")
 	out := flag.String("out", "", "the file to write")
+	bomFloor := flag.Bool("bom-go-floor", false, "include GoFloor from the selected Substrate BOM")
 	flag.Parse()
 	if *pkg == "" || *out == "" || flag.NArg() == 0 {
 		fail("usage: modversions -gomod go.mod -pkg p -out f.go Name=module/path ...")
@@ -52,6 +56,13 @@ func main() {
 			fail(*gomod + " does not require " + path)
 		}
 		fmt.Fprintf(&buf, "\t%s = %q // %s\n", name, v, path)
+	}
+	if *bomFloor {
+		b, _, err := pins.Load(context.Background(), filepath.Dir(*gomod))
+		if err != nil {
+			fail(err.Error())
+		}
+		fmt.Fprintf(&buf, "\tGoFloor = %q // selected Substrate BOM toolchain.go_floor\n", b.Toolchain.GoFloor)
 	}
 	buf.WriteString(")\n")
 	src, err := format.Source(buf.Bytes())

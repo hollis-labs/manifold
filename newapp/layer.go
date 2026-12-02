@@ -8,12 +8,8 @@ import (
 	"strings"
 )
 
-// What makes a repository a Manifold app is a surface.yaml with an app: key, from which
-// `go tool surface generate` writes the app's main and wiring. Surface's surface-desk preset
-// renders cmd/<app>/surface.yaml itself, with the wiring generated from it, so a fresh render
-// already is one. Manifold's layer is for a desk preset that does not: the preview then adds
-// cmd/<app>/surface.yaml (the file this repository added after it was scaffolded from an
-// earlier surface-desk), says it is Manifold's, and the next steps write it and generate.
+// Maintained presets own manifold.yaml. Legacy desks may own surface.yaml;
+// only desks with neither receive the legacy compatibility layer.
 
 // appIDRe is what `surface generate` accepts as an app or module id.
 var appIDRe = regexp.MustCompile(`^[a-z][a-z0-9-]{0,39}$`)
@@ -27,10 +23,18 @@ func shape(out *Preview, p Preset) {
 	name, _ := out.Inputs["repo_name"].(string)
 	version, _ := out.Inputs["surface_version"].(string)
 
-	if version != "" && version != SurfaceVersion {
+	expected := SurfaceVersion
+	for _, in := range p.Inputs {
+		if in.Name == "surface_version" {
+			if v, ok := in.Default.(string); ok {
+				expected = v
+			}
+		}
+	}
+	if version != "" && version != expected {
 		out.Warnings = append(out.Warnings, fmt.Sprintf(
-			"surface_version %s is not v%s: this preview renders Surface's preset pack at v%s, and the pack at v%s may render differently",
-			version, SurfaceVersion, SurfaceVersion, version))
+			"surface_version %s differs from this preset's compatible default %s; verify the selected SDK supports this preset",
+			version, expected))
 	}
 	if gomod, ok := out.File("go.mod"); ok {
 		if m := substrateRequireRe.FindStringSubmatch(gomod.Content); m != nil && version == SurfaceVersion && m[1] != SubstrateVersion {
@@ -42,7 +46,7 @@ func shape(out *Preview, p Preset) {
 
 	if !p.Desk {
 		out.Warnings = append(out.Warnings, fmt.Sprintf(
-			"%s is a web app with no Go server: it has no surface.yaml, so Manifold will not list it as an app; surface-desk makes one that it does", p.ID))
+			"%s is a web app with no Go server: it has no surface.yaml, so Manifold will not list it as an app; manifold-desk makes one that it does", p.ID))
 		out.NextSteps = nextSteps(out, p, name, "", false)
 		return
 	}
@@ -51,7 +55,12 @@ func shape(out *Preview, p Preset) {
 		out.Errors = append(out.Errors, fmt.Sprintf(
 			"repo_name %q is not an app id `surface generate` accepts (a lowercase letter, then up to 39 lowercase letters, digits or hyphens)", name))
 	}
-	manifest := "cmd/" + name + "/surface.yaml"
+	manifest := "cmd/" + name + "/manifold.yaml"
+	if _, ok := out.File(manifest); ok {
+		out.NextSteps = nextSteps(out, p, name, manifest, false)
+		return
+	}
+	manifest = "cmd/" + name + "/surface.yaml"
 	if _, ok := out.File(manifest); ok {
 		// The preset's own: a fresh render is already a Manifold app.
 		out.NextSteps = nextSteps(out, p, name, manifest, false)
@@ -83,13 +92,17 @@ modules:
 var surfaceToolRe = regexp.MustCompile(`(?m)^\s*(tool\s+)?github\.com/hollis-labs/surface/cmd/surface\s*$`)
 
 // nextSteps are the commands a person would run to create the app for real. They are text:
-// nothing here runs them. manifest is the app's surface.yaml ("" for an app without one);
+// nothing here runs them. manifest is the app's composition manifest ("" for an app without one);
 // layered says it is Manifold's layer, so the person writes it and generates from it.
 func nextSteps(out *Preview, p Preset, name, manifest string, layered bool) []string {
 	if name == "" {
 		name = "app"
 	}
-	pack := "surface-v" + SurfaceVersion
+	sdk, _ := out.Inputs["surface_version"].(string)
+	if sdk == "" {
+		sdk = SurfaceVersion
+	}
+	pack := "manifold-scaffolding"
 	keys := make([]string, 0, len(out.Inputs))
 	for k := range out.Inputs {
 		keys = append(keys, k)
@@ -102,9 +115,9 @@ func nextSteps(out *Preview, p Preset, name, manifest string, layered bool) []st
 	steps := []string{}
 	if p.Source == SourceSurface {
 		steps = append(steps,
-			fmt.Sprintf("git clone --depth 1 --branch v%s https://github.com/hollis-labs/surface.git %s   # Surface's preset pack, at the release this preview rendered", SurfaceVersion, pack))
+			fmt.Sprintf("git clone --depth 1 --branch scaffolding/%s https://github.com/hollis-labs/manifold.git %s   # exact compiled preset pack", SurfacePackVersion, pack))
 	}
-	folioCmd := "go run github.com/hollis-labs/substrate/folio/cmd/folio@" + FolioVersion
+	folioCmd := "GOWORK=off go run github.com/hollis-labs/manifold/folio/cmd/folio@" + FolioVersion
 	if p.Source == SourceSurface {
 		folioCmd += " --preset-pack " + pack + "/scaffolding"
 	}
@@ -112,7 +125,7 @@ func nextSteps(out *Preview, p Preset, name, manifest string, layered bool) []st
 		fmt.Sprintf("%s new %s %s --non-interactive --yes%s", folioCmd, p.ID, shellQuote(name), flags.String()),
 		"cd "+shellQuote(name)+" && git init",
 	)
-	commit := "git commit -m 'Scaffold with folio " + p.ID + " at Surface v" + SurfaceVersion + "'"
+	commit := "git commit -m 'Scaffold with folio " + p.ID + "'"
 	switch {
 	case manifest == "":
 		return append(steps,
@@ -120,6 +133,8 @@ func nextSteps(out *Preview, p Preset, name, manifest string, layered bool) []st
 			"make check",
 			"git add -A && "+commit,
 		)
+	case strings.HasSuffix(manifest, "/manifold.yaml"):
+		steps = append(steps, "make setup   # isolated Manifold tool, runtime dependencies, selected registry and generation")
 	case !layered:
 		steps = append(steps,
 			"make setup   # npm install, the registry components (surface-ui add), go mod tidy, go tool surface generate -f "+manifest)
@@ -129,7 +144,7 @@ func nextSteps(out *Preview, p Preset, name, manifest string, layered bool) []st
 			"make setup   # npm install, the registry components (surface-ui add), go mod tidy",
 		)
 		if gomod, ok := out.File("go.mod"); ok && !surfaceToolRe.MatchString(gomod.Content) {
-			steps = append(steps, fmt.Sprintf("go get -tool github.com/hollis-labs/surface/cmd/surface@v%s", SurfaceVersion))
+			steps = append(steps, fmt.Sprintf("go get -tool github.com/hollis-labs/surface/cmd/surface@v%s", sdk))
 		}
 		steps = append(steps, "go tool surface generate -f "+manifest)
 	}

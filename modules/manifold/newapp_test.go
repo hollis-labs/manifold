@@ -55,8 +55,17 @@ func TestNewAppRoutes(t *testing.T) {
 
 	code, body := h.Do(http.MethodGet, "/newapp/presets", "")
 	var list struct{ Presets []newapp.Preset }
-	if code != 200 || json.Unmarshal([]byte(body), &list) != nil || len(list.Presets) != 2 || list.Presets[0].ID != "surface-desk" || list.Presets[0].Source != "surface" {
+	if code != 200 || json.Unmarshal([]byte(body), &list) != nil || len(list.Presets) == 0 || list.Presets[0].ID != "manifold-desk" || list.Presets[0].Source != "surface" {
 		t.Fatalf("GET /newapp/presets: %d %s", code, body)
+	}
+	byID := map[string]newapp.Preset{}
+	for _, preset := range list.Presets {
+		byID[preset.ID] = preset
+	}
+	for _, id := range []string{"manifold-desk", "surface-desk", "surface-app"} {
+		if _, ok := byID[id]; !ok {
+			t.Fatalf("missing supported preset %s", id)
+		}
 	}
 	if !strings.Contains(body, `"name":"repo_name","type":"string","required":true`) || !strings.Contains(body, `"enum":["desk"]`) {
 		t.Errorf("inputs: %s", body)
@@ -71,16 +80,33 @@ func TestNewAppRoutes(t *testing.T) {
 	if !ok || !strings.Contains(sy.Content, "app: demo\n") {
 		t.Errorf("cmd/demo/surface.yaml: %+v", sy)
 	}
-	if gm, _ := p.File("go.mod"); !strings.Contains(gm.Content, "require github.com/hollis-labs/surface v"+newapp.SurfaceVersion+"\n") {
+	if gm, _ := p.File("go.mod"); !strings.Contains(gm.Content, "require github.com/hollis-labs/surface v0.28.9\n") {
 		t.Errorf("go.mod:\n%s", gm.Content)
 	}
-	if p.Version == "" || p.Version != list.Presets[0].Version {
-		t.Errorf("version %q, the preset's is %q", p.Version, list.Presets[0].Version)
+	if p.Version == "" || p.Version != byID["surface-desk"].Version {
+		t.Errorf("version %q, the preset's is %q", p.Version, byID["surface-desk"].Version)
 	}
 	for _, key := range []string{`"tree_summary":{"files":`, `"warnings":[`, `"errors":[]`, `"next_steps":[`, `"inputs":{`, `"version":"`} {
 		if !strings.Contains(body, key) {
 			t.Errorf("the answer lacks %s", key)
 		}
+	}
+	code, body = h.Do(http.MethodPost, "/newapp/preview", `{"preset":"manifold-desk","source":"surface","inputs":{"repo_name":"modern"}}`)
+	if code != 200 || json.Unmarshal([]byte(body), &p) != nil {
+		t.Fatalf("modern preview: %d %s", code, body)
+	}
+	if _, ok := p.File("cmd/modern/surface.yaml"); ok {
+		t.Fatal("modern preview gained legacy wiring")
+	}
+	if _, ok := p.File("cmd/modern/manifold.yaml"); !ok {
+		t.Fatal("modern composition missing")
+	}
+	keyFiles := map[string]bool{}
+	for _, f := range toolResult(&p).KeyFiles {
+		keyFiles[f.Path] = true
+	}
+	if !keyFiles["cmd/modern/manifold.yaml"] || !keyFiles["tools/go.mod"] {
+		t.Fatal("agent preview lost composition or isolated tool graph")
 	}
 	noTempLeft(t, tmp)
 
@@ -135,7 +161,7 @@ func TestNewAppTool(t *testing.T) {
 	// Only the key files carry contents: surface.yaml, go.mod and package.json for a desk app
 	// (it has no deploy.yaml or .cerberus.yaml).
 	if len(got) != 3 || !strings.Contains(got["cmd/demo/surface.yaml"].Content, "app: demo") ||
-		!strings.Contains(got["go.mod"].Content, "github.com/hollis-labs/surface v"+newapp.SurfaceVersion) ||
+		!strings.Contains(got["go.mod"].Content, "github.com/hollis-labs/surface v0.28.9") ||
 		!strings.Contains(got["package.json"].Content, "@hollis-labs/surface-page") {
 		t.Errorf("key files: %+v", r.KeyFiles)
 	}

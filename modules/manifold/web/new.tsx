@@ -262,7 +262,7 @@ function PresetPicker({
                 {p.version}
               </Badge>
               {p.desk && (
-                <Badge size="xs" tone="info" title="Has a Go server and a surface.yaml: Manifold lists it as an app">
+                <Badge size="xs" tone="info" title="Has a Go server and an app manifest: Manifold lists it as an app">
                   desk
                 </Badge>
               )}
@@ -273,7 +273,12 @@ function PresetPicker({
               )}
             </ItemTitle>
             {p.description && <Text tone="muted">{p.description}</Text>}
-            <MetaLine items={[`from ${p.source}`, plural(p.inputs.length, "input")]} />
+            <MetaLine
+              items={[
+                `from ${p.source === "surface" ? "Manifold presets" : p.source}`,
+                plural(p.inputs.length, "input"),
+              ]}
+            />
           </ItemContent>
         </Item>
       ))}
@@ -551,7 +556,7 @@ function PreviewBody({
               </Identifier>
             ),
           },
-          { id: "source", label: "From", value: preview.source },
+          { id: "source", label: "From", value: preview.source === "surface" ? "Manifold presets" : preview.source },
           { id: "files", label: "Files", value: preview.tree_summary.files },
           { id: "bytes", label: "Size", value: sizeText(preview.tree_summary.bytes) },
           { id: "warnings", label: "Warnings", value: preview.warnings.length },
@@ -599,10 +604,10 @@ function PreviewBody({
   )
 }
 
-/** The file a preview shows first: the one asked for, else the app's surface.yaml, else the first. */
+/** The file a preview shows first: the one asked for, else the app's manifest, else the first. */
 function firstFile(p: NewAppPreview, asked: string): string {
   if (asked && p.files.some((f) => f.path === asked)) return asked
-  return (p.files.find((f) => /(^|\/)surface\.yaml$/.test(f.path)) ?? p.files[0])?.path ?? ""
+  return (p.files.find((f) => /(^|\/)(manifold|surface)\.yaml$/.test(f.path)) ?? p.files[0])?.path ?? ""
 }
 
 // --- the view --------------------------------------------------------------------------------
@@ -628,7 +633,9 @@ export function NewAppView({ win, desk, api }: ViewProps) {
   const argInputs = win.args?.inputs
   useEffect(() => {
     if (!presets) return
-    const p = presets.find((x) => x.id === argPreset)
+    const p =
+      presets.find((x) => x.id === argPreset) ??
+      (!argPreset ? presets.find((x) => x.id === "manifold-desk") : undefined)
     const next = p ? fromArgs(p, argInputs) : {}
     const key = argsKey(p ? p.id : "", next)
     if (key === written.current) return

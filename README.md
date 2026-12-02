@@ -222,17 +222,31 @@ and acted-on instructions, merge the reviewed change, and tag the verified main
 commit with an immutable Go version (`vX.Y.Z`). Push the tag and verify it from a
 fresh tool module before directing other apps to that version. App runtime pins
 remain independent of the CLI's SDK. This publishes a tool; it does not deploy an
-app, switch active seats or complete the separate Folio/preset cutover.
+app, switch active seats or complete source deprecation/removal and live ownership cutover.
 
-## Folio and Surface preset preparation
+## Folio and desk presets
 
 `folio/` and `scaffolding/` are independent Go modules imported with history for
 Manifold’s tooling cutover. The renderer and generic presets live in `folio`;
-Surface-specific templates live in `scaffolding`. Folio has its first destination
-release, `folio/v0.1.0`; the preset pack remains a destination candidate.
-The app’s existing `newapp` consumer keeps its published source pins
-until the destination modules can be consumed at real releases. The shared
-module collection is already published; the root creation-path integration remains staged. See [the pack’s cutover steps](scaffolding/README.md#release-dependent-cutover).
+maintained desk and preserved legacy templates live in `scaffolding`.
+The factory consumes published `github.com/hollis-labs/manifold/folio v0.1.0`
+and `github.com/hollis-labs/manifold/scaffolding v0.1.0`.
+
+The New app UI and `manifold_new_app_preview` tool preview the compiled release's
+presets; they do not create a repository. `manifold-desk` is preferred for a new
+desk, with identity enabled, an app-owned starter and explicit optional collection
+selection. Its SDK defaults to 0.29.0; the legacy `surface-desk` and `surface-app`
+keep their compatible 0.28.9 defaults. Explicit preset and version choices survive.
+The factory supplies the Go floor derived by `go generate ./newapp` from its selected
+Substrate BOM and the real feature-bearing Manifold v0.1.0 generator in an isolated
+tools module.
+
+Follow the preview's commands to clone the exact `scaffolding/v0.1.0` pack and
+create local files using the destination Folio CLI. There is no `manifold new`
+command. The app then uses `make setup`, `make check` and its independently pinned
+Manifold generator. This source integration does not itself prove a newly published
+root factory release or complete source/seat/deployment cutover.
+See [the pack's cutover steps](scaffolding/README.md#release-dependent-cutover).
 
 From the repository root:
 
