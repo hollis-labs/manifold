@@ -150,11 +150,18 @@ func (c *checker) checkGenerated() {
 		return
 	}
 	file := filepath.Join(tmp, appRel, src)
-	r, err := manifest.Describe(file, manifest.Options{Core: c.opts.Core})
+	r, err := manifest.Describe(file, manifest.Options{Core: c.opts.Core, Dir: c.opts.ModuleDir})
 	if err == nil {
-		err = gen.Generate(c.ctx, r.Root, filepath.Dir(r.File), r.App, gen.Options{
+		engine := c.opts.Engine
+		if engine == nil {
+			engine = manifest.AppEngine
+		}
+		err = engine(c.ctx, r, gen.Options{
 			Source: src, Command: cmd, SkipSubstrate: c.opts.SkipSubstrate,
 		})
+	}
+	if err == nil {
+		err = r.WriteSources()
 	}
 	if err != nil {
 		c.add(CheckGenerated, Error, "generating from %s failed: %v", src, strings.ReplaceAll(err.Error(), tmp, "<copy>"))

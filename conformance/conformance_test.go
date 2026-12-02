@@ -5,9 +5,7 @@ import (
 	"errors"
 	"maps"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -35,6 +33,8 @@ func testOptions() Options {
 	core := manifest.CoreSet{Modules: []manifest.CoreModule{{ID: "notes"}, {ID: "files"}}}
 	return Options{
 		SurfaceVersion: "v0.28.1",
+		CoreViews:      []string{"surface.gallery"},
+		Engine:         manifest.LinkedEngine,
 		Core:           &core,
 		Modules: []catalog.Module{
 			{ID: "notes", Package: surfacePkg + "notes", Views: []catalog.View{{ID: "notes"}, {ID: "notes.note"}}, Store: true, Kinds: []string{"notes.note"}},
@@ -265,31 +265,6 @@ func TestBrokenManifestStops(t *testing.T) {
 	}
 }
 
-// The views Surface's core registers are SurfaceCoreViews, at the Surface go.mod pins.
-func TestSurfaceCoreViews(t *testing.T) {
-	out, err := exec.Command("go", "list", "-m", "-f", "{{.Dir}}", "github.com/hollis-labs/surface").Output()
-	if err != nil || len(out) == 0 {
-		t.Skipf("go list: %v", err)
-	}
-	raw, err := os.ReadFile(filepath.Join(strings.TrimSpace(string(out)), "core", "internal", "kernel", "builtin.go"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	src := string(raw)
-	start := strings.Index(src, "var coreViews = []module.View{")
-	if start < 0 {
-		t.Fatal("no coreViews in builtin.go")
-	}
-	end := strings.Index(src[start:], "\n}\n")
-	var got []string
-	for _, m := range regexp.MustCompile(`\{ID: "([a-z.]+)"`).FindAllStringSubmatch(src[start:start+end], -1) {
-		got = append(got, m[1])
-	}
-	if !slices.Equal(got, SurfaceCoreViews) {
-		t.Errorf("Surface's core views are %v, SurfaceCoreViews says %v", got, SurfaceCoreViews)
-	}
-}
-
 // writeApp writes a repository to disk.
 func writeApp(t *testing.T, files map[string]string) string {
 	t.Helper()
@@ -320,7 +295,7 @@ func diskApp() memRepo {
 func TestGeneratedAndMissingManifest(t *testing.T) {
 	dir := writeApp(t, diskApp())
 	opts := testOptions()
-	if _, err := manifest.Generate(context.Background(), filepath.Join(dir, "cmd", "desk", "manifold.yaml"), manifest.Options{Core: opts.Core, SkipSubstrate: true}); err != nil {
+	if _, err := manifest.Generate(context.Background(), filepath.Join(dir, "cmd", "desk", "manifold.yaml"), manifest.Options{Engine: manifest.LinkedEngine, Core: opts.Core, SkipSubstrate: true}); err != nil {
 		t.Fatal(err)
 	}
 	opts.SkipSubstrate = true

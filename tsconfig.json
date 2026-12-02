@@ -7,13 +7,18 @@
     "jsx": "react-jsx",
     "strict": true,
     "noEmit": true,
+    "allowImportingTsExtensions": true,
     "skipLibCheck": true,
     "resolveJsonModule": true,
     "isolatedModules": true,
     "verbatimModuleSyntax": true,
     "types": ["vite/client", "node"],
     "baseUrl": ".",
-    "paths": { "@/*": ["./src/*"] }
+    "paths": {
+      "@/*": ["./src/*"],
+      "@hollis-labs/surface-page/sdk": ["./node_modules/@hollis-labs/surface-page/dist/types/sdk/index.d.ts"],
+      "*": ["./node_modules/@types/*", "./node_modules/*"]
+    }
   },
   "include": ["src", "modules", "web/src/generated", "vite.config.ts"]
 }

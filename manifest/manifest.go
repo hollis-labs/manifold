@@ -86,6 +86,8 @@ type Manifest struct {
 
 // Modules is the module set: Core (the core set or none), plus Add, minus Remove.
 type Modules struct {
+	// Sources explicitly selects shared trees from the app's Go graph. Nil retains the legacy Surface tree.
+	Sources []SharedTree `yaml:"sources,omitempty"`
 	// Core is "default" (Manifold's core set) or "none" ("" = default). "none" needs Reason.
 	Core string `yaml:"core,omitempty"`
 	// Reason says why the app leaves the core set out.
@@ -99,9 +101,9 @@ type Modules struct {
 // ModuleRef is an added module: a plain id, or a mapping that may name where it comes from.
 // Import and Web, when given, win over what the sources resolve.
 type ModuleRef struct {
-	ID     string `yaml:"id"`
-	Import string `yaml:"import,omitempty"`
-	Web    string `yaml:"web,omitempty"`
+	ID     string `yaml:"id" json:"id"`
+	Import string `yaml:"import,omitempty" json:"import,omitempty"`
+	Web    string `yaml:"web,omitempty" json:"web,omitempty"`
 }
 
 // Removal is a module the app leaves out, and why.
@@ -341,6 +343,17 @@ func (m *Manifest) Validate() error {
 		}
 	default:
 		fail("modules.core %q: must be default or none", m.Modules.Core)
+	}
+	seenSources := map[string]bool{}
+	seenPrefixes := map[string]bool{}
+	for i, source := range m.Modules.Sources {
+		if err := source.Validate(); err != nil {
+			fail("modules.sources[%d]: %v", i, err)
+		}
+		if seenSources[source.Module] || seenPrefixes[source.WebPrefix] {
+			fail("modules.sources[%d]: duplicate module or web prefix", i)
+		}
+		seenSources[source.Module], seenPrefixes[source.WebPrefix] = true, true
 	}
 	for i, a := range m.Modules.Add {
 		if !gen.ValidID(a.ID) {

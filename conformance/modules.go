@@ -1,8 +1,11 @@
 package conformance
 
 import (
+	"errors"
 	"fmt"
+	"os"
 	"path"
+	"path/filepath"
 	"sort"
 	"strings"
 
@@ -13,13 +16,6 @@ import (
 
 // surfaceModules is where Surface's modules live: a plain id that is not the app's own is one.
 const surfaceModules = "github.com/hollis-labs/surface/modules/"
-
-// SurfaceCoreViews are the views Surface's core registers in every app (core/internal/kernel
-// builtin.go, coreViews). TestSurfaceCoreViews checks them against the Surface go.mod pins.
-var SurfaceCoreViews = []string{
-	"surface.settings", "surface.layouts", "surface.marks", "surface.requests", "surface.cards",
-	"surface.activity", "surface.workflows", "surface.context", "surface.cite", "surface.gallery",
-}
 
 // Module sources.
 const (
@@ -61,12 +57,37 @@ func (c *checker) expandAndResolve() bool {
 	}
 	c.add(CheckManifestValid, OK, "%s parses and expands to %s", path.Base(c.manPath), plural(len(refs), "module"))
 
+	mods := c.opts.Modules
+	// Fixture callers may supply inspected legacy metadata. Production checks always use
+	// the checked app's source graph, including old apps with implicit SDK module trees.
+	if c.m.Modules.Sources == nil && mods == nil {
+		if c.opts.Dir != "" {
+			c.m.Modules.Sources = manifest.DefaultSources(filepath.Join(c.opts.Dir, c.goRoot))
+		} else {
+			c.m.Modules.Sources = manifest.SharedModules
+		}
+	}
+	if c.m.Modules.Sources != nil {
+		var err error
+		mods, err = c.sourceCatalog(refs)
+		if err != nil {
+			severity := Error
+			if errors.Is(err, errSourceCheckout) {
+				severity = Warn
+			}
+			c.add(CheckModulesResolve, severity, "%v", err)
+			c.stopped = "the declared source catalog cannot be read"
+			return false
+		}
+	}
 	byID := map[string]catalog.Module{}
-	for _, m := range c.opts.Modules {
-		byID[m.ID] = m
+	for _, m := range mods {
+		if _, exists := byID[m.ID]; !exists {
+			byID[m.ID] = m
+		}
 	}
 	byPkg := map[string]catalog.Module{}
-	for _, m := range c.opts.Modules {
+	for _, m := range mods {
 		byPkg[m.Package] = m
 	}
 
@@ -84,6 +105,9 @@ func (c *checker) expandAndResolve() bool {
 				r.Source = sourceLocal
 				r.Dir = path.Join(c.goRoot, strings.TrimPrefix(ref.Import, c.modPath+"/"))
 				c.fromSource(r)
+			} else if c.declaredPackage(ref.Import) {
+				missing = append(missing, ref.ID)
+				continue
 			} else {
 				r.Source = sourceExternal
 				r.Why = "an external module (" + ref.Import + "): its manifest is not read"
@@ -97,7 +121,7 @@ func (c *checker) expandAndResolve() bool {
 			c.fromSource(r)
 		default:
 			m, ok := byID[ref.ID]
-			if !ok || !strings.HasPrefix(m.Package, surfaceModules) {
+			if !ok || (c.m.Modules.Sources == nil && !strings.HasPrefix(m.Package, surfaceModules)) {
 				missing = append(missing, ref.ID)
 				continue
 			}
@@ -107,7 +131,7 @@ func (c *checker) expandAndResolve() bool {
 		c.mods = append(c.mods, r)
 	}
 	for _, id := range missing {
-		c.add(CheckModulesResolve, Error, "module %s is neither the app's modules/%s nor one of Surface's modules (the catalog, at Surface %s); name its import in add if it lives elsewhere", id, id, c.surfaceV)
+		c.add(CheckModulesResolve, Error, "module %s is neither the app's modules/%s nor in the selected shared sources; name its import in add if it lives elsewhere", id, id)
 	}
 	if len(missing) > 0 {
 		c.stopped = "a module does not resolve"
@@ -124,7 +148,7 @@ func (c *checker) expandAndResolve() bool {
 			external++
 		}
 	}
-	c.add(CheckModulesResolve, OK, "%s of the app, %d of Surface, %d external", plural(local, "module"), surface, external)
+	c.add(CheckModulesResolve, OK, "%s of the app, %d shared, %d external", plural(local, "module"), surface, external)
 	return true
 }
 
@@ -136,11 +160,18 @@ func (c *checker) hasDir(dir string) bool {
 
 func (c *checker) fromCatalog(r *resolved, m catalog.Module) {
 	r.ViewsKnown = true
+	if c.m.Modules.Sources != nil && m.Views == nil {
+		r.ViewsKnown = false
+		r.Why = "the selected collection module's views are not all literals"
+	}
 	for _, v := range m.Views {
 		r.Views = append(r.Views, v.ID)
 	}
 	r.Store, r.Kinds = m.Store, m.Kinds
 	r.StoreHow = "its manifest (the catalog, Surface " + c.surfaceV + ")"
+	if c.m.Modules.Sources != nil {
+		r.StoreHow = "its manifest (the app-selected shared source)"
+	}
 }
 
 // fromSource reads an app module's manifest from the Go files of its directory. A store is
@@ -198,10 +229,16 @@ func (c *checker) fromSource(r *resolved) {
 // checkViews is views.known and views.exist.
 func (c *checker) checkViews() {
 	all := map[string]bool{}
-	for _, v := range SurfaceCoreViews {
-		all[v] = true
-	}
 	var unknown []string
+	core, err := c.coreViews()
+	if err != nil {
+		unknown = append(unknown, "SDK core")
+		c.add(CheckViewsKnown, Warn, "unknown app-selected SDK core views: %v", err)
+	} else {
+		for _, v := range core {
+			all[v] = true
+		}
+	}
 	for _, r := range c.mods {
 		if !r.ViewsKnown {
 			unknown = append(unknown, r.Ref.ID)
@@ -316,3 +353,125 @@ func plural(n int, word string) string {
 	}
 	return fmt.Sprintf("%d %ss", n, word)
 }
+
+// sourceCatalog reads explicit collections from the app's graph. The embedded CLI catalog
+// is never a fallback for a declared source. Read Go manifests for view/store checks because
+// the collection envelope intentionally only carries import, web and registry requirements.
+func (c *checker) sourceCatalog(refs []manifest.ModuleRef) ([]catalog.Module, error) {
+	if len(c.m.Modules.Sources) == 0 {
+		return []catalog.Module{}, nil
+	}
+	find := c.opts.ModuleDir
+	if find == nil {
+		find = manifest.GoListDir
+	}
+	var out []catalog.Module
+	selectedIDs := map[string]bool{}
+	for _, tree := range c.m.Modules.Sources {
+		needed := false
+		for _, ref := range refs {
+			if ref.Import != "" {
+				needed = needed || strings.HasPrefix(ref.Import, tree.Module+"/modules/")
+			} else if !c.hasDir(path.Join(c.goRoot, "modules", ref.ID)) && !selectedIDs[ref.ID] {
+				needed = true
+			}
+		}
+		if !needed {
+			continue
+		}
+		if c.opts.Dir == "" {
+			return nil, errSourceCheckout
+		}
+		dir, err := find(filepath.Join(c.opts.Dir, c.goRoot), tree.Module)
+		if err != nil {
+			return nil, err
+		}
+		var entries []catalog.Module
+		if tree.Catalog != "" {
+			f, err := manifest.LoadCollection(dir, tree)
+			if err != nil {
+				return nil, err
+			}
+			entries = f.Modules
+		} else {
+			source := &manifest.SharedSource{Tree: tree, Root: filepath.Join(c.opts.Dir, c.goRoot), Dir: find}
+			for _, ref := range refs {
+				if ref.Import == "" && c.hasDir(path.Join(c.goRoot, "modules", ref.ID)) {
+					continue
+				}
+				m, ok, err := source.Lookup(ref.ID)
+				if err != nil {
+					return nil, err
+				}
+				if ok {
+					web := ""
+					if m.Web != "" {
+						web = "modules/" + m.ID + "/web/index.tsx"
+					}
+					entries = append(entries, catalog.Module{ID: m.ID, Package: m.Import, Web: web})
+				}
+			}
+		}
+		for _, m := range entries {
+			selected := false
+			for _, ref := range refs {
+				if ref.Import != "" {
+					selected = selected || ref.Import == m.Package
+				} else if ref.ID == m.ID && !c.hasDir(path.Join(c.goRoot, "modules", ref.ID)) && !selectedIDs[ref.ID] {
+					selected = true
+				}
+			}
+			if !selected {
+				continue
+			}
+			selectedIDs[m.ID] = true
+			moduleDir, err := manifest.CollectionModuleDir(dir, m.ID, m.Web)
+			if err != nil {
+				return nil, err
+			}
+			entries, err := os.ReadDir(moduleDir)
+			if err != nil {
+				return nil, err
+			}
+			var files []modsource.File
+			for _, e := range entries {
+				if !modsource.IsSource(e.Name()) {
+					continue
+				}
+				name, err := manifest.SourcePath(dir, filepath.Join("modules", m.ID, e.Name()))
+				if err != nil {
+					return nil, err
+				}
+				raw, err := os.ReadFile(name)
+				if err != nil {
+					return nil, err
+				}
+				files = append(files, modsource.File{Name: name, Src: raw})
+			}
+			parsed, warnings, err := modsource.FromFiles(files, m.Package)
+			if err != nil {
+				return nil, fmt.Errorf("collection module %s: %w", m.ID, err)
+			}
+			m.Views, m.Store, m.Kinds = append([]catalog.View{}, parsed.Views...), parsed.Store, parsed.Kinds
+			for _, w := range warnings {
+				if strings.HasPrefix(w, "Views") {
+					m.Views = nil
+				}
+				c.notes = append(c.notes, "collection module "+m.ID+": "+w)
+			}
+			out = append(out, m)
+		}
+	}
+	return out, nil
+}
+
+func (c *checker) declaredPackage(pkg string) bool {
+	for _, tree := range c.m.Modules.Sources {
+		if strings.HasPrefix(pkg, tree.Module+"/modules/") {
+			return true
+		}
+	}
+	return false
+}
+
+var errSourceCheckout = errors.New("explicit module sources need an app checkout to resolve their pinned catalogs")
