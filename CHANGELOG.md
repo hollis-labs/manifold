@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.3.1] - 2026-12-02
+
+- Create maintained desks with the published agent-entry preset pack v0.1.1 and isolated CLI v0.3.0, making local inspection and task routing available without changing existing apps or legacy SDK defaults.
+- Publish each plan's queued notification before worker execution, preserving FIFO and callback reentrancy/cancellation; fix the event-order race exposed by CI.
+
 ## [0.3.0] - 2026-12-02
 
 - Add offline, read-only local app inspection with declared/effective runtime and isolated-tool contracts, selected-release source/docs, web/UI selections, module ownership and actionable unknowns.

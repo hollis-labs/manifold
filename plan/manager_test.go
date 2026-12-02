@@ -232,3 +232,152 @@ func TestReadToken(t *testing.T) {
 		}
 	}
 }
+
+// A worker finishing another plan must not overtake a blocked queued callback.
+func TestQueueWaitsForPublication(t *testing.T) {
+	firstRelease := make(chan struct{})
+	queued := make(chan struct{})
+	publishRelease := make(chan struct{})
+	started := make(chan string, 3)
+	var once sync.Once
+	t.Cleanup(func() { once.Do(func() { close(publishRelease) }) })
+	var m *Manager
+	m = newManager(t, Config{Dir: t.TempDir(), Resolve: resolveRepo("acme/desk"),
+		OnChange: func(e Event) {
+			if e.Status == StatusQueued {
+				// Callbacks remain outside the manager lock.
+				if _, err := m.Get(e.ID); err != nil {
+					t.Error(err)
+				}
+				if len(m.List()) == 2 {
+					close(queued)
+					<-publishRelease
+				}
+			}
+		},
+		Execute: func(ctx context.Context, r *Run) error {
+			started <- r.ID
+			if r.Changes[0].Value == "A" {
+				select {
+				case <-firstRelease:
+				case <-ctx.Done():
+					return ctx.Err()
+				}
+			}
+			return nil
+		},
+	})
+	a, err := m.Submit("desk", []Change{{Kind: KindSetField, Field: "title", Value: "A"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := <-started; got != a.ID {
+		t.Fatalf("first start: %s", got)
+	}
+	second := make(chan Plan, 1)
+	go func() {
+		p, err := m.Submit("desk", []Change{{Kind: KindSetField, Field: "title", Value: "B"}})
+		if err != nil {
+			t.Error(err)
+		}
+		second <- p
+	}()
+	<-queued
+	close(firstRelease)
+	if p := wait(t, m, a.ID); p.Status != StatusReady {
+		t.Fatalf("first: %+v", p)
+	}
+	select {
+	case id := <-started:
+		t.Errorf("plan %s ran before queued callback returned", id)
+	case <-time.After(50 * time.Millisecond):
+	}
+	once.Do(func() { close(publishRelease) })
+	b := <-second
+	if p := wait(t, m, b.ID); p.Status != StatusReady {
+		t.Fatalf("second: %+v", p)
+	}
+}
+
+func TestQueuePublicationCanCloseManager(t *testing.T) {
+	var m *Manager
+	m = newManager(t, Config{Dir: t.TempDir(), Resolve: resolveRepo("acme/desk"),
+		OnChange: func(e Event) {
+			if e.Status == StatusQueued {
+				m.Close()
+			}
+		},
+		Execute: func(context.Context, *Run) error { t.Error("ran after callback closed manager"); return nil },
+	})
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		if _, err := m.Submit("desk", []Change{{Kind: KindSetField, Field: "title", Value: "X"}}); err != nil {
+			t.Error(err)
+		}
+	}()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("Close blocked in queued callback")
+	}
+}
+
+func TestQueuePublicationPanicReleasesWorker(t *testing.T) {
+	var id string
+	m := newManager(t, Config{Dir: t.TempDir(), Resolve: resolveRepo("acme/desk"),
+		OnChange: func(e Event) {
+			if e.Status == StatusQueued {
+				id = e.ID
+				panic("notification failed")
+			}
+		},
+		Execute: func(context.Context, *Run) error { return nil },
+	})
+	func() {
+		defer func() {
+			if recover() != "notification failed" {
+				t.Error("missing callback panic")
+			}
+		}()
+		_, _ = m.Submit("desk", []Change{{Kind: KindSetField, Field: "title", Value: "X"}})
+	}()
+	if p := wait(t, m, id); p.Status != StatusReady {
+		t.Fatalf("after recovered callback panic: %+v", p)
+	}
+}
+
+func TestQueuePublicationCanSubmitInOrder(t *testing.T) {
+	started := make(chan string, 2)
+	var m *Manager
+	var second Plan
+	m = newManager(t, Config{Dir: t.TempDir(), Resolve: resolveRepo("acme/desk"),
+		OnChange: func(e Event) {
+			if e.Status != StatusQueued {
+				return
+			}
+			p, err := m.Get(e.ID)
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			if p.Changes[0].Value == "A" {
+				second, err = m.Submit("desk", []Change{{Kind: KindSetField, Field: "title", Value: "B"}})
+				if err != nil {
+					t.Error(err)
+				}
+			}
+		},
+		Execute: func(_ context.Context, r *Run) error { started <- r.ID; return nil },
+	})
+	first, err := m.Submit("desk", []Change{{Kind: KindSetField, Field: "title", Value: "A"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p := wait(t, m, second.ID); p.Status != StatusReady {
+		t.Fatalf("second: %+v", p)
+	}
+	if a, b := <-started, <-started; a != first.ID || b != second.ID {
+		t.Fatalf("execution order: %s, %s", a, b)
+	}
+}
