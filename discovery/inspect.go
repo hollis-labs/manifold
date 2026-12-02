@@ -185,15 +185,11 @@ func Inspect(ctx context.Context, root, file string) (*Report, error) {
 		}
 		mod := mods[0]
 		x := Module{ID: mod.ID, Import: mod.Import, Web: mod.Web, Ownership: "external", Status: "resolved"}
-		if strings.HasPrefix(mod.Import, r.AppModule+"/") {
+		owner := owningModule(mod.Import, graph)
+		if strings.HasPrefix(mod.Import, r.AppModule+"/") && (owner == "" || owner == r.AppModule) {
 			x.Ownership, x.Source = "app", filepath.Join(root, filepath.FromSlash(strings.TrimPrefix(mod.Import, r.AppModule+"/")))
 		} else {
-			// Longest effective module prefix wins, just as Go package ownership.
-			for _, g := range graph {
-				if (mod.Import == g.Path || strings.HasPrefix(mod.Import, g.Path+"/")) && len(g.Path) > len(x.Source) {
-					x.Source = g.Path
-				}
-			}
+			x.Source = owner
 		}
 		r.Modules = append(r.Modules, x)
 	}
@@ -393,4 +389,16 @@ func (r *Report) inspectWeb() {
 
 func frameworkContract(path string) bool {
 	return path == "github.com/hollis-labs/surface" || path == "github.com/hollis-labs/substrate" || path == manifest.Collection.Module || path == "github.com/hollis-labs/manifold"
+}
+
+// owningModule follows Go's longest module-prefix rule. A separately selected
+// nested module is not app-owned merely because its import shares the app namespace.
+func owningModule(importPath string, graph []manifest.GraphModule) string {
+	owner := ""
+	for _, g := range graph {
+		if (importPath == g.Path || strings.HasPrefix(importPath, g.Path+"/")) && len(g.Path) > len(owner) {
+			owner = g.Path
+		}
+	}
+	return owner
 }

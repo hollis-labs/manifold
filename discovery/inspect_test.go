@@ -3,6 +3,7 @@ package discovery
 import (
 	"context"
 	"encoding/json"
+	"github.com/hollis-labs/manifold/manifest"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -210,5 +211,18 @@ require (
 	}
 	if !diagnosis {
 		t.Fatal("unavailable tool graph has no actionable diagnosis")
+	}
+}
+
+func TestOwnershipUsesSelectedModuleBoundary(t *testing.T) {
+	graph := []manifest.GraphModule{{Path: "example.com/app"}, {Path: "example.com/app/shared"}}
+	if got := owningModule("example.com/app/shared/modules/feature", graph); got != "example.com/app/shared" {
+		t.Fatalf("separate nested module classified as parent app: %s", got)
+	}
+	if got := owningModule("example.com/app/modules/feature", graph); got != "example.com/app" {
+		t.Fatalf("app-owned package lost: %s", got)
+	}
+	if got := owningModule("example.com/app-other/module", graph); got != "" {
+		t.Fatalf("non-module prefix accepted: %s", got)
 	}
 }
