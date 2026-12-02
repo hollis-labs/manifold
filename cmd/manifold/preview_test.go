@@ -106,3 +106,20 @@ func TestPreviewInputPreservesValue(t *testing.T) {
 		t.Fatalf("input: %+v", got)
 	}
 }
+
+func TestPreviewCLIUnknownPresetNextAction(t *testing.T) {
+	var out, errOut bytes.Buffer
+	if code := runPreview(context.Background(), []string{"--preset", "missing", "--json"}, &out, &errOut); code != 2 {
+		t.Fatal(code)
+	}
+	var diagnostic struct {
+		Field      string
+		NextAction []string `json:"next_action"`
+	}
+	if err := json.Unmarshal(out.Bytes(), &diagnostic); err != nil {
+		t.Fatal(err)
+	}
+	if diagnostic.Field != "preset" || !reflect.DeepEqual(diagnostic.NextAction, []string{"manifold", "preview", "--list"}) {
+		t.Fatalf("diagnostic: %+v", diagnostic)
+	}
+}

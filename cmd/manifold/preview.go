@@ -76,14 +76,18 @@ func runPreview(ctx context.Context, args []string, stdout, stderr io.Writer) in
 				field = inputErr.Field
 			}
 			if writePreviewJSON(stdout, stderr, struct {
-				Error   string         `json:"error"`
-				Field   string         `json:"field,omitempty"`
-				Effects previewEffects `json:"effects"`
-			}{err.Error(), field, effects}) != 0 {
+				Error      string         `json:"error"`
+				Field      string         `json:"field,omitempty"`
+				NextAction []string       `json:"next_action,omitempty"`
+				Effects    previewEffects `json:"effects"`
+			}{err.Error(), field, previewPresetAction(inputErr), effects}) != 0 {
 				return 1
 			}
 		} else {
 			fmt.Fprintln(stderr, "manifold preview:", err)
+		}
+		if len(previewPresetAction(inputErr)) != 0 {
+			fmt.Fprintln(stderr, "List compiled presets with manifold preview --list")
 		}
 		return code
 	}
@@ -149,5 +153,13 @@ func (p *previewInputs) Set(raw string) error {
 		return fmt.Errorf("input %q was supplied twice", key)
 	}
 	(*p)[key] = value
+	return nil
+}
+
+// The CLI supplies its own discoverable route without changing HTTP diagnostics.
+func previewPresetAction(err *newapp.InputError) []string {
+	if err != nil && err.Field == "preset" {
+		return []string{"manifold", "preview", "--list"}
+	}
 	return nil
 }

@@ -80,7 +80,7 @@ func nextSteps(out *Preview, p Preset, name, manifest string, layered bool) []st
 	add("cd "+shellQuote(name)+" && git init",
 		command(name, "Initialize the app's own repository", false, []string{"git", "Rendered app directory"}, "git", "init"))
 	commit := "git commit -m 'Scaffold with folio " + p.ID + "'"
-	reviewedCommit := Step{Cwd: name, Manual: true, Purpose: "Commit the reviewed scaffold using the repository's commit policy", Prerequisites: []string{"Explicit commit authorization", "Reviewed files and explicit pathspec; valid Git author identity and VCS context"}, Effects: StepEffects{WritesWorkspaceFiles: true, CreatesCommit: true}}
+	reviewedCommit := Step{Cwd: name, Manual: true, Purpose: "Commit the reviewed scaffold using the repository's commit policy", Prerequisites: []string{"Commit permitted by the current task and app policy", "Reviewed files and explicit pathspec; valid Git author identity and VCS context"}, Effects: StepEffects{WritesWorkspaceFiles: true, CreatesCommit: true}}
 	setup := command(name, "Install dependencies and selected UI; prepare and generate the app", true, []string{"Rendered app", "Go, Node/npm and make", "Public dependency caches or network access; valid Git context"}, "make", "setup")
 	check := command(name, "Generate/check, verify UI, typecheck, build and test the app", true, []string{"Completed setup and required tools", "Generated files tracked in the app repository; valid Git context"}, "make", "check")
 	if manifest == "" {
