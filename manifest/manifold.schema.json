@@ -24,6 +24,19 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "sources": {
+          "description": "Shared trees selected from the app's Go graph; omitted retains legacy Surface resolution.",
+          "type": "array",
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["module", "web_prefix"],
+            "properties": {
+              "module": {"type": "string", "minLength": 1},
+              "web_prefix": {"type": "string", "pattern": "^@.+/$"},
+              "catalog": {"type": "string"}
+            }
+          }
+        },
         "core": {
           "description": "default: Manifold's core set (modules/core.yaml). none: no core set, with a reason.",
           "enum": ["default", "none"]

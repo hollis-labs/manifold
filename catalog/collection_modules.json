@@ -1,19 +1,52 @@
 {
-  "surface": "v0.28.5",
+  "surface": "v0.29.0",
   "modules": [
     {
       "id": "align",
       "title": "Align",
       "about": "Visual alignment proposals (architecture flow, bucket triage, phased timeline) and drag-and-drop Drop Pads shared with the agent.",
-      "package": "github.com/hollis-labs/surface/modules/align",
+      "package": "github.com/hollis-labs/manifold-modules/modules/align",
+      "web": "modules/align/web/index.tsx",
+      "registryItems": [
+        "badge",
+        "bar-button",
+        "button",
+        "card-frame",
+        "dock-handle",
+        "drop-zone",
+        "dropdown-menu",
+        "empty",
+        "icon-button",
+        "identifier",
+        "input",
+        "item",
+        "message",
+        "section-label",
+        "select",
+        "spinner",
+        "toggle-group",
+        "view-header"
+      ],
       "views": [
         {
           "id": "align",
           "title": "Align",
           "menu": true
+        },
+        {
+          "id": "surface.align",
+          "title": "Align"
+        },
+        {
+          "id": "surface.droppad",
+          "title": "Drop Pad"
         }
       ],
       "commands": [
+        {
+          "id": "droppad.toggle",
+          "title": "Show or hide the Drop Pad"
+        },
         {
           "id": "align.open",
           "title": "Align: open proposals & drop pads"
@@ -78,7 +111,18 @@
       "id": "approvals",
       "title": "Approvals",
       "about": "Gatecrasher's approvals as cards: what an agent or a service asks the owner to allow, decided where it is shown. A review batch is one card, each item approved, edited or rejected on its own. An app embedding Surface may set SURFACE_APPROVALS_URL and SURFACE_APPROVALS_KEY_FILE in the environment instead of the two settings (used only while a setting is empty).",
-      "package": "github.com/hollis-labs/surface/modules/approvals",
+      "package": "github.com/hollis-labs/manifold-modules/modules/approvals",
+      "web": "modules/approvals/web/index.tsx",
+      "registryItems": [
+        "badge",
+        "button",
+        "card-frame",
+        "checkbox",
+        "input",
+        "key-value-strip",
+        "risk-badge",
+        "toggle-group"
+      ],
       "views": [],
       "commands": [],
       "tools": [
@@ -104,7 +148,16 @@
       "id": "assist",
       "title": "Done for you",
       "about": "The owner's mail assistant: what the agent did in the owner's name, and the sorting of new mail.",
-      "package": "github.com/hollis-labs/surface/modules/assist",
+      "package": "github.com/hollis-labs/manifold-modules/modules/assist",
+      "web": "modules/assist/web/index.tsx",
+      "registryItems": [
+        "badge",
+        "button",
+        "empty",
+        "item",
+        "markdown",
+        "toggle-group"
+      ],
       "views": [
         {
           "id": "assist",
@@ -224,7 +277,18 @@
       "id": "browser",
       "title": "Browser",
       "about": "Web pages in windows, read by the agent on the server.",
-      "package": "github.com/hollis-labs/surface/modules/browser",
+      "package": "github.com/hollis-labs/manifold-modules/modules/browser",
+      "web": "modules/browser/web/index.tsx",
+      "registryItems": [
+        "button",
+        "collapsible",
+        "empty",
+        "input",
+        "markdown",
+        "spinner",
+        "toggle",
+        "tooltip"
+      ],
       "views": [
         {
           "id": "browser",
@@ -305,7 +369,13 @@
       "id": "browserlive",
       "title": "Live Browser",
       "about": "Watch an agent browser and explicitly take or release control.",
-      "package": "github.com/hollis-labs/surface/modules/browserlive",
+      "package": "github.com/hollis-labs/manifold-modules/modules/browserlive",
+      "web": "modules/browserlive/web/index.tsx",
+      "registryItems": [
+        "button",
+        "input",
+        "label"
+      ],
       "views": [
         {
           "id": "browserlive",
@@ -321,7 +391,16 @@
       "id": "builder",
       "title": "Interaction Builder",
       "about": "Describe a way of working; the agent arranges the windows, mode and reflexes for it and saves it as a flow.",
-      "package": "github.com/hollis-labs/surface/modules/builder",
+      "package": "github.com/hollis-labs/manifold-modules/modules/builder",
+      "web": "modules/builder/web/index.tsx",
+      "registryItems": [
+        "badge",
+        "button",
+        "collapsible",
+        "empty",
+        "item",
+        "tooltip"
+      ],
       "views": [
         {
           "id": "builder",
@@ -383,7 +462,39 @@
       "id": "chat",
       "title": "Agent chat",
       "about": "Chat with agent seats run by a seat host: continuity seats and concurrent seats with nested sessions, with state, restart and logs.",
-      "package": "github.com/hollis-labs/surface/modules/chat",
+      "package": "github.com/hollis-labs/manifold-modules/modules/chat",
+      "web": "modules/chat/web/index.tsx",
+      "registryItems": [
+        "badge",
+        "button",
+        "collapsible",
+        "conversation",
+        "dialog",
+        "dropdown-menu",
+        "empty",
+        "field",
+        "icon-button",
+        "identifier",
+        "input",
+        "input-group",
+        "item",
+        "kbd",
+        "key-value-strip",
+        "message",
+        "meta-line",
+        "popover",
+        "progress",
+        "prompt-input",
+        "resizable",
+        "risk-badge",
+        "section-label",
+        "select",
+        "spinner",
+        "text",
+        "toggle",
+        "tooltip",
+        "view-header"
+      ],
       "views": [
         {
           "id": "chat",
@@ -473,7 +584,22 @@
       "id": "design",
       "title": "Design",
       "about": "Design work handed to the Design team and reviewed live: jobs, a live preview of the branch, notes, approval.",
-      "package": "github.com/hollis-labs/surface/modules/design",
+      "package": "github.com/hollis-labs/manifold-modules/modules/design",
+      "web": "modules/design/web/index.tsx",
+      "registryItems": [
+        "badge",
+        "button",
+        "dialog",
+        "empty",
+        "input",
+        "item",
+        "markdown",
+        "select",
+        "separator",
+        "textarea",
+        "toggle-group",
+        "tooltip"
+      ],
       "views": [
         {
           "id": "design",
@@ -571,13 +697,27 @@
           "title": "GitHub token file"
         }
       ],
-      "store": true
+      "store": true,
+      "kinds": [
+        "design.job"
+      ]
     },
     {
       "id": "diagram",
       "title": "Diagram",
       "about": "Architecture and flow drawings, kept as JSON with every save a revision.",
-      "package": "github.com/hollis-labs/surface/modules/diagram",
+      "package": "github.com/hollis-labs/manifold-modules/modules/diagram",
+      "web": "modules/diagram/web/index.tsx",
+      "registryItems": [
+        "button",
+        "checkbox",
+        "dropdown-menu",
+        "empty",
+        "input",
+        "select",
+        "textarea",
+        "toggle-group"
+      ],
       "views": [
         {
           "id": "diagram",
@@ -638,7 +778,23 @@
       "id": "drafts",
       "title": "Drafts",
       "about": "Documents the owner and the agent work on together: revisions, comparisons and marks.",
-      "package": "github.com/hollis-labs/surface/modules/drafts",
+      "package": "github.com/hollis-labs/manifold-modules/modules/drafts",
+      "web": "modules/drafts/web/index.tsx",
+      "registryItems": [
+        "button",
+        "checkbox",
+        "empty",
+        "field",
+        "input",
+        "item",
+        "kbd",
+        "markdown",
+        "select",
+        "text-editor",
+        "textarea",
+        "toggle-group",
+        "tooltip"
+      ],
       "views": [
         {
           "id": "drafts",
@@ -730,13 +886,27 @@
           "title": "Tether token file"
         }
       ],
-      "store": true
+      "store": true,
+      "kinds": [
+        "drafts.draft"
+      ]
     },
     {
       "id": "files",
       "title": "Files",
       "about": "A file browser over a few named folders on this machine, and on other hosts over ssh.",
-      "package": "github.com/hollis-labs/surface/modules/files",
+      "package": "github.com/hollis-labs/manifold-modules/modules/files",
+      "web": "modules/files/web/index.tsx",
+      "registryItems": [
+        "breadcrumb",
+        "button",
+        "empty",
+        "input",
+        "markdown",
+        "select",
+        "table",
+        "tooltip"
+      ],
       "views": [
         {
           "id": "files",
@@ -826,7 +996,20 @@
       "id": "frag",
       "title": "Frag",
       "about": "Quick capture into a Fragments Engine, queued here first and delivered behind it.",
-      "package": "github.com/hollis-labs/surface/modules/frag",
+      "package": "github.com/hollis-labs/manifold-modules/modules/frag",
+      "web": "modules/frag/web/index.tsx",
+      "registryItems": [
+        "badge",
+        "button",
+        "empty",
+        "input",
+        "item",
+        "kbd",
+        "markdown",
+        "switch",
+        "textarea",
+        "toggle-group"
+      ],
       "views": [
         {
           "id": "frag",
@@ -888,7 +1071,18 @@
       "id": "inbox",
       "title": "Inbox",
       "about": "The owner's Tether mail: read it, reply, archive. Reading consumes nothing.",
-      "package": "github.com/hollis-labs/surface/modules/inbox",
+      "package": "github.com/hollis-labs/manifold-modules/modules/inbox",
+      "web": "modules/inbox/web/index.tsx",
+      "registryItems": [
+        "badge",
+        "button",
+        "empty",
+        "input",
+        "item",
+        "markdown",
+        "textarea",
+        "toggle-group"
+      ],
       "views": [
         {
           "id": "inbox",
@@ -951,7 +1145,23 @@
       "id": "notes",
       "title": "Notes",
       "about": "Markdown notes in a folder, with wiki links, search and marks.",
-      "package": "github.com/hollis-labs/surface/modules/notes",
+      "package": "github.com/hollis-labs/manifold-modules/modules/notes",
+      "web": "modules/notes/web/index.tsx",
+      "registryItems": [
+        "button",
+        "card",
+        "dialog",
+        "empty",
+        "input",
+        "input-group",
+        "item",
+        "markdown",
+        "text-editor",
+        "textarea",
+        "toggle",
+        "toggle-group",
+        "tooltip"
+      ],
       "views": [
         {
           "id": "notes",
@@ -1029,13 +1239,36 @@
           "key": "layout",
           "title": "A note opens in"
         }
+      ],
+      "kinds": [
+        "notes.note"
       ]
     },
     {
       "id": "ops",
       "title": "Operations",
       "about": "The owner's workstream board: what is planned, queued in launch order, in flight and landing, kept in Caster (ops/v1), with activity read from Torque.",
-      "package": "github.com/hollis-labs/surface/modules/ops",
+      "package": "github.com/hollis-labs/manifold-modules/modules/ops",
+      "web": "modules/ops/web/index.tsx",
+      "registryItems": [
+        "badge",
+        "button",
+        "checkbox",
+        "empty",
+        "identifier",
+        "input",
+        "label",
+        "markdown",
+        "message",
+        "progress",
+        "select",
+        "spinner",
+        "table",
+        "tabs",
+        "textarea",
+        "toggle-group",
+        "view-header"
+      ],
       "views": [
         {
           "id": "ops",
@@ -1158,13 +1391,16 @@
           "title": "Tether token file"
         }
       ],
-      "store": true
+      "store": true,
+      "kinds": [
+        "ops.workstream"
+      ]
     },
     {
       "id": "projects",
       "title": "Projects",
       "about": "The owner's projects: what selects each, where its state lives, standing instructions, and the agent's note.",
-      "package": "github.com/hollis-labs/surface/modules/projects",
+      "package": "github.com/hollis-labs/manifold-modules/modules/projects",
       "views": [],
       "commands": [],
       "tools": [
@@ -1201,7 +1437,19 @@
       "id": "reader",
       "title": "Reader",
       "about": "RSS and Atom feeds, read here as plain text.",
-      "package": "github.com/hollis-labs/surface/modules/reader",
+      "package": "github.com/hollis-labs/manifold-modules/modules/reader",
+      "web": "modules/reader/web/index.tsx",
+      "registryItems": [
+        "badge",
+        "button",
+        "dialog",
+        "empty",
+        "input",
+        "item",
+        "markdown",
+        "select",
+        "toggle-group"
+      ],
       "views": [
         {
           "id": "reader",
@@ -1258,7 +1506,25 @@
       "id": "registry",
       "title": "Registry",
       "about": "A read-only browser for the Registry: kinds and schemas, records, relations, revisions and reviews.",
-      "package": "github.com/hollis-labs/surface/modules/registry",
+      "package": "github.com/hollis-labs/manifold-modules/modules/registry",
+      "web": "modules/registry/web/index.tsx",
+      "registryItems": [
+        "badge",
+        "button",
+        "dialog",
+        "empty",
+        "input",
+        "item",
+        "markdown",
+        "meta-line",
+        "select",
+        "spinner",
+        "table",
+        "tabs",
+        "textarea",
+        "toggle-group",
+        "view-header"
+      ],
       "views": [
         {
           "id": "registry",
@@ -1292,7 +1558,16 @@
       "id": "scratch",
       "title": "Scratch",
       "about": "Quick notes, to-dos, ideas and follow-ups as small items.",
-      "package": "github.com/hollis-labs/surface/modules/scratch",
+      "package": "github.com/hollis-labs/manifold-modules/modules/scratch",
+      "web": "modules/scratch/web/index.tsx",
+      "registryItems": [
+        "button",
+        "empty",
+        "input",
+        "item",
+        "markdown",
+        "textarea"
+      ],
       "views": [
         {
           "id": "scratch",
@@ -1364,7 +1639,13 @@
       "id": "terminal",
       "title": "Terminal",
       "about": "Shells on this machine, in tabs. A shell keeps running when its window closes or the page reloads.",
-      "package": "github.com/hollis-labs/surface/modules/terminal",
+      "package": "github.com/hollis-labs/manifold-modules/modules/terminal",
+      "web": "modules/terminal/web/index.tsx",
+      "registryItems": [
+        "button",
+        "empty",
+        "terminal"
+      ],
       "views": [
         {
           "id": "terminal",
@@ -1397,7 +1678,8 @@
       "id": "tether",
       "title": "Tether",
       "about": "The owner's work systems for the agent, through the Tether gateway: Torque, Tesseract, Caster, Cerberus, the Registry and the agents themselves.",
-      "package": "github.com/hollis-labs/surface/modules/tether",
+      "package": "github.com/hollis-labs/manifold-modules/modules/tether",
+      "web": "modules/tether/web/index.tsx",
       "views": [],
       "commands": [],
       "tools": [
@@ -1874,12 +2156,34 @@
       "id": "trackers",
       "title": "Trackers",
       "about": "Categorized work trackers with taxonomy tags, lifecycles, and structured metadata.",
-      "package": "github.com/hollis-labs/surface/modules/trackers",
+      "package": "github.com/hollis-labs/manifold-modules/modules/trackers",
+      "web": "modules/trackers/web/index.tsx",
+      "registryItems": [
+        "badge",
+        "button",
+        "empty",
+        "icon-button",
+        "identifier",
+        "input",
+        "item",
+        "message",
+        "progress",
+        "section-label",
+        "select",
+        "spinner",
+        "textarea",
+        "toggle-group",
+        "view-header"
+      ],
       "views": [
         {
           "id": "trackers",
           "title": "Trackers",
           "menu": true
+        },
+        {
+          "id": "surface.trackers",
+          "title": "Trackers"
         }
       ],
       "commands": [
@@ -1932,7 +2236,22 @@
       "id": "usage",
       "title": "Usage Monitor",
       "about": "Subscription capacity, use-it-or-lose-it forfeiture prevention, reset countdowns, cost_kind spend trends, and usage intelligence from Station Usage Monitor v1.",
-      "package": "github.com/hollis-labs/surface/modules/usage",
+      "package": "github.com/hollis-labs/manifold-modules/modules/usage",
+      "web": "modules/usage/web/index.tsx",
+      "registryItems": [
+        "badge",
+        "button",
+        "dialog",
+        "identifier",
+        "input",
+        "meta-line",
+        "progress",
+        "section-label",
+        "select",
+        "spinner",
+        "tabs",
+        "view-header"
+      ],
       "views": [
         {
           "id": "usage",
@@ -1983,7 +2302,17 @@
       "id": "viewer",
       "title": "Viewer",
       "about": "Look at a picture, a video, a recording, a PDF or an HTML mock, and mark what you mean on it.",
-      "package": "github.com/hollis-labs/surface/modules/viewer",
+      "package": "github.com/hollis-labs/manifold-modules/modules/viewer",
+      "web": "modules/viewer/web/index.tsx",
+      "registryItems": [
+        "badge",
+        "button",
+        "empty",
+        "item",
+        "markdown",
+        "select",
+        "textarea"
+      ],
       "views": [
         {
           "id": "viewer",
@@ -2016,7 +2345,26 @@
       "id": "work",
       "title": "Work",
       "about": "The Work engine under Planner, Content and Writer: workspaces of typed items, links and saved views, kept in Caster (work/v1).",
-      "package": "github.com/hollis-labs/surface/modules/work",
+      "package": "github.com/hollis-labs/manifold-modules/modules/work",
+      "web": "modules/work/web/index.tsx",
+      "registryItems": [
+        "badge",
+        "button",
+        "checkbox",
+        "collapsible",
+        "dropdown-menu",
+        "empty",
+        "input",
+        "item",
+        "markdown",
+        "scroll-area",
+        "select",
+        "spinner",
+        "tabs",
+        "textarea",
+        "toggle",
+        "toggle-group"
+      ],
       "views": [
         {
           "id": "work",
@@ -2157,7 +2505,23 @@
       "id": "workbench",
       "title": "Agent Workbench",
       "about": "Make, edit, evaluate and improve Nanite agents: prompt, skills, tools, variants, providers, reflexes and triggers, context; versions; import and export; eval runs and improvement proposals.",
-      "package": "github.com/hollis-labs/surface/modules/workbench",
+      "package": "github.com/hollis-labs/manifold-modules/modules/workbench",
+      "web": "modules/workbench/web/index.tsx",
+      "registryItems": [
+        "badge",
+        "button",
+        "collapsible",
+        "empty",
+        "field",
+        "input",
+        "item",
+        "markdown",
+        "select",
+        "switch",
+        "tabs",
+        "text-editor",
+        "textarea"
+      ],
       "views": [
         {
           "id": "workbench",
@@ -2281,8 +2645,38 @@
       "id": "workflows",
       "title": "Workflows",
       "about": "Design how people, agents and systems work together; prepare module briefs for review.",
-      "package": "github.com/hollis-labs/surface/modules/workflows",
+      "package": "github.com/hollis-labs/manifold-modules/modules/workflows",
+      "web": "modules/workflows/web/index.tsx",
+      "registryItems": [
+        "badge",
+        "bar-button",
+        "button",
+        "card-frame",
+        "dock-handle",
+        "drop-zone",
+        "dropdown-menu",
+        "empty",
+        "icon-button",
+        "identifier",
+        "input",
+        "item",
+        "label",
+        "markdown",
+        "message",
+        "progress",
+        "section-label",
+        "select",
+        "spinner",
+        "textarea",
+        "toggle-group",
+        "view-header"
+      ],
       "views": [
+        {
+          "id": "surface.workflows",
+          "title": "Workflow samples",
+          "menu": true
+        },
         {
           "id": "workflows",
           "title": "Workflows",

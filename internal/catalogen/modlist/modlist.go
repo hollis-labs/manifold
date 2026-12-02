@@ -1,6 +1,5 @@
-// Package modlist finds the Surface module packages: every package under
-// github.com/hollis-labs/surface/modules/... (at the version go.mod pins) that calls
-// module.Register. It runs `go list`, so it is for the generator and its tests only.
+// Package modlist reads the app-selected collection envelope and inspects its registered
+// Go packages. It runs `go list`, so it is for the generator and its tests only.
 package modlist
 
 import (
@@ -8,11 +7,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/hollis-labs/manifold/internal/modulecatalog"
+	"github.com/hollis-labs/manifold/manifest"
 	"go/ast"
 	"go/format"
 	"go/parser"
 	"go/token"
 	"io"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
@@ -22,8 +24,8 @@ import (
 	"strings"
 )
 
-// Pattern is every package under Surface's modules.
-const Pattern = "github.com/hollis-labs/surface/modules/..."
+// Pattern is the collection package tree, used only for dependency inspection.
+const Pattern = "github.com/hollis-labs/manifold-modules/modules/..."
 
 // ModulePath is the import path of Surface's module contract.
 const ModulePath = "github.com/hollis-labs/surface/module"
@@ -52,7 +54,15 @@ func List() ([]Package, error) {
 	if err != nil {
 		return nil, err
 	}
-	out, err := run("go", "list", "-e", "-json", Pattern)
+	collection, err := Collection()
+	if err != nil {
+		return nil, err
+	}
+	args := []string{"list", "-e", "-json"}
+	for _, m := range collection.Modules {
+		args = append(args, m.Package)
+	}
+	out, err := run("go", args...)
 	if err != nil {
 		return nil, err
 	}
@@ -148,13 +158,27 @@ func depModules() (map[string]string, error) {
 	return m, nil
 }
 
-// SurfaceVersion is the Surface version go.mod pins.
-func SurfaceVersion() (string, error) {
-	out, err := exec.Command("go", "list", "-m", "-f", "{{.Version}}", "github.com/hollis-labs/surface").Output()
+// Collection reads the producer's generated catalog from this checkout's selected graph.
+func Collection() (*modulecatalog.ModulesFile, error) {
+	root, err := os.Getwd()
 	if err != nil {
-		return "", fmt.Errorf("go list -m github.com/hollis-labs/surface: %w", err)
+		return nil, err
 	}
-	return strings.TrimSpace(string(out)), nil
+	for {
+		if _, err := os.Stat(filepath.Join(root, "go.mod")); err == nil {
+			break
+		}
+		up := filepath.Dir(root)
+		if up == root {
+			return nil, fmt.Errorf("no go.mod")
+		}
+		root = up
+	}
+	dir, err := manifest.GoListDir(root, manifest.Collection.Module)
+	if err != nil {
+		return nil, err
+	}
+	return manifest.LoadCollection(dir, manifest.Collection)
 }
 
 // posRe is the "file.go:line:col: " an error from go list starts with: a path on this machine.

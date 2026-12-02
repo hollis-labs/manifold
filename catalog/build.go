@@ -74,7 +74,7 @@ func SubstrateRef(version string) string {
 	return version
 }
 
-// Build reads the catalog once: the embedded Surface modules, and the presets at the line's
+// Build reads the catalog once: the embedded collection snapshot, and the presets at the line's
 // Surface tag and Substrate commit. A source that cannot be read is an error in the catalog;
 // when no preset at all could be read, the build fails, so a cache keeps the last good one.
 func Build(ctx context.Context, cfg Config) (*Catalog, error) {

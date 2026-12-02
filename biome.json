@@ -6,6 +6,7 @@
       "src/**",
       "modules/**",
       "vite.config.ts",
+      "scripts/module-sources.ts",
       "!src/components/ui",
       "!src/components/surface.css",
       "!src/generated"

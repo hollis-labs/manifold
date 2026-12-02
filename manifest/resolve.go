@@ -1,15 +1,19 @@
 package manifest
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
 
+	"github.com/hollis-labs/manifold/internal/modulecatalog"
 	gen "github.com/hollis-labs/surface/generate"
+	"golang.org/x/mod/modfile"
+	"golang.org/x/mod/module"
+	"golang.org/x/mod/semver"
 )
 
 // Source is a place a module id can come from.
@@ -40,25 +44,54 @@ func (s AppModules) Lookup(id string) (gen.Module, bool, error) {
 	if _, err := os.Stat(filepath.Join(dir, "web", "index.tsx")); err == nil { //nolint:gosec // same module directory
 		m.Web = "modules/" + id + "/web/index.tsx"
 	}
+	if _, err := CollectionModuleDir(s.Root, id, m.Web); err != nil {
+		return gen.Module{}, false, err
+	}
 	return m, true, nil
 }
 
 // SharedTree is a Go module whose modules/<id> packages any app may use: the import path is
 // <Module>/modules/<id>, and the page entry is <WebPrefix><id> when the module on disk has
-// modules/<id>/web/index.tsx. The page resolves that specifier itself (Surface's surfacePage()
-// Vite plugin resolves "@surface/modules/<id>"), so the generated file names no path on disk.
+// modules/<id>/web/index.tsx. The generated source declaration supplies the selected entries
+// to surfacePage's moduleSources API without committing paths on disk.
 type SharedTree struct {
 	// Module is the Go module path.
-	Module string
+	Module string `yaml:"module" json:"module"`
 	// WebPrefix is the page specifier prefix of its modules' views.
-	WebPrefix string
+	WebPrefix string `yaml:"web_prefix" json:"webPrefix"`
+	// Catalog is a relative collection catalog path; empty retains tree discovery.
+	Catalog string `yaml:"catalog,omitempty" json:"catalog,omitempty"`
 }
 
-// SharedModules are the module trees a plain id falls back to after the app's own modules/,
-// in the order they are tried. Today they are Surface's modules; phase 1 of the move replaces
-// them with Manifold's, here and nowhere else.
-var SharedModules = []SharedTree{
-	{Module: "github.com/hollis-labs/surface", WebPrefix: "@surface/modules/"},
+// Collection is the published reusable-module source. Its version belongs to the app's go.mod.
+var Collection = SharedTree{Module: "github.com/hollis-labs/manifold-modules", WebPrefix: "@manifold/modules/", Catalog: "collection.json"}
+
+// SharedModules are the default sources for new apps.
+var SharedModules = []SharedTree{Collection}
+
+// DefaultSources retains implicit Surface discovery for pre-extraction apps. An explicit
+// sources declaration always wins. Modern apps must require the collection; a missing
+// collection is an error, never a fallback to the CLI's embedded catalog or SDK modules.
+func DefaultSources(root string) []SharedTree {
+	raw, err := os.ReadFile(filepath.Join(root, "go.mod"))
+	if err == nil {
+		f, err := modfile.ParseLax("go.mod", raw, nil)
+		if err == nil {
+			legacy := false
+			for _, r := range f.Require {
+				if r.Mod.Path == Collection.Module {
+					return SharedModules
+				}
+				if r.Mod.Path == "github.com/hollis-labs/surface" && semver.Compare(r.Mod.Version, "v0.29.0") < 0 {
+					legacy = true
+				}
+			}
+			if legacy {
+				return []SharedTree{{Module: "github.com/hollis-labs/surface", WebPrefix: "@surface/modules/"}}
+			}
+		}
+	}
+	return SharedModules
 }
 
 // GoModuleDir is where the Go module path is on disk as the Go module at root requires it.
@@ -71,9 +104,10 @@ type SharedSource struct {
 	// Dir finds the module on disk (default GoListDir).
 	Dir GoModuleDir
 
-	once sync.Once
-	dir  string
-	err  error
+	once    sync.Once
+	dir     string
+	err     error
+	catalog *modulecatalog.ModulesFile
 }
 
 // Name implements Source.
@@ -88,9 +122,27 @@ func (s *SharedSource) Lookup(id string) (gen.Module, bool, error) {
 			find = GoListDir
 		}
 		s.dir, s.err = find(s.Root, s.Tree.Module)
+		if s.err == nil && s.Tree.Catalog != "" {
+			s.catalog, s.err = LoadCollection(s.dir, s.Tree)
+		}
 	})
 	if s.err != nil {
 		return gen.Module{}, false, s.err
+	}
+	if s.catalog != nil {
+		for _, entry := range s.catalog.Modules {
+			if entry.ID == id {
+				if _, err := CollectionModuleDir(s.dir, id, entry.Web); err != nil {
+					return gen.Module{}, false, err
+				}
+				m := gen.Module{ID: id, Import: entry.Package}
+				if entry.Web != "" {
+					m.Web = s.Tree.WebPrefix + id
+				}
+				return m, true, nil
+			}
+		}
+		return gen.Module{}, false, nil
 	}
 	dir := filepath.Join(s.dir, "modules", id)
 	if fi, err := os.Stat(dir); err != nil || !fi.IsDir() { //nolint:gosec // a module directory in the Go module cache; the id is checked
@@ -100,6 +152,13 @@ func (s *SharedSource) Lookup(id string) (gen.Module, bool, error) {
 	if _, err := os.Stat(filepath.Join(dir, "web", "index.tsx")); err == nil { //nolint:gosec // same module directory
 		m.Web = s.Tree.WebPrefix + id
 	}
+	web := ""
+	if m.Web != "" {
+		web = "modules/" + id + "/web/index.tsx"
+	}
+	if _, err := CollectionModuleDir(s.dir, id, web); err != nil {
+		return gen.Module{}, false, err
+	}
 	return m, true, nil
 }
 
@@ -107,8 +166,19 @@ func (s *SharedSource) Lookup(id string) (gen.Module, bool, error) {
 // root: the app's own modules/, then each of SharedModules except the app's own module (whose
 // modules/ is the app's). dir finds a shared module on disk (nil = GoListDir).
 func Sources(root, modulePath string, dir GoModuleDir) []Source {
+	return SourcesFrom(root, modulePath, dir, nil)
+}
+
+// SourcesFrom uses explicitly selected trees, or the legacy defaults when trees is nil.
+func SourcesFrom(root, modulePath string, dir GoModuleDir, trees []SharedTree) []Source {
+	if trees == nil {
+		trees = DefaultSources(root)
+	}
+	if dir == nil {
+		dir = CachedGoListDir()
+	}
 	out := []Source{AppModules{Root: root, ModulePath: modulePath}}
-	for _, t := range SharedModules {
+	for _, t := range trees {
 		if t.Module == modulePath {
 			continue
 		}
@@ -157,37 +227,54 @@ func resolveOne(r ModuleRef, sources []Source) (gen.Module, error) {
 	return gen.Module{}, fmt.Errorf("module %s: not found in %s; name its import in add if it lives elsewhere", r.ID, strings.Join(names, " or "))
 }
 
-// GoListDir is where module is on disk as `go list -m` reports it from root (the Go module
-// cache, or a replace target), downloading it first when it is required but not downloaded
-// yet (a fresh CI checkout). It is what Surface's cmd/surface does.
-func GoListDir(root, module string) (string, error) {
-	list := func() (string, error) {
-		c := exec.Command("go", "list", "-m", "-f", "{{.Dir}}", module) //nolint:gosec // fixed arguments
-		c.Dir = root
-		var stderr strings.Builder
-		c.Stderr = &stderr
-		out, err := c.Output()
-		if err != nil {
-			return "", fmt.Errorf("find %s from %s (is it in go.mod?): %w: %s", module, root, err, strings.TrimSpace(stderr.String()))
-		}
-		return strings.TrimSpace(string(out)), nil
+// Validate checks the source declaration without accessing the network or module cache.
+func (t SharedTree) Validate() error {
+	if err := module.CheckPath(t.Module); err != nil {
+		return err
 	}
-	d, err := list()
+	if !strings.HasPrefix(t.WebPrefix, "@") || !strings.HasSuffix(t.WebPrefix, "/") || strings.ContainsAny(t.WebPrefix, " \\\t\n") {
+		return fmt.Errorf("web_prefix must be an @-prefixed module specifier ending in /")
+	}
+	if t.Catalog != "" && !filepath.IsLocal(t.Catalog) {
+		return fmt.Errorf("catalog must be a relative path inside the source")
+	}
+	return nil
+}
+
+// LoadCollection reads the catalog from the app-selected checkout, never the CLI's embedded catalog.
+func LoadCollection(dir string, tree SharedTree) (*modulecatalog.ModulesFile, error) {
+	if err := tree.Validate(); err != nil {
+		return nil, err
+	}
+	catalogPath, err := SourcePath(dir, tree.Catalog)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
-	if d == "" {
-		c := exec.Command("go", "mod", "download", module) //nolint:gosec // fixed arguments
-		c.Dir = root
-		if out, err := c.CombinedOutput(); err != nil {
-			return "", fmt.Errorf("go mod download %s: %w: %s", module, err, strings.TrimSpace(string(out)))
+	raw, err := os.ReadFile(catalogPath)
+	if err != nil {
+		return nil, err
+	}
+	var f modulecatalog.ModulesFile
+	if err := json.Unmarshal(raw, &f); err != nil {
+		return nil, fmt.Errorf("%s: %w", tree.Catalog, err)
+	}
+	seen := map[string]bool{}
+	for _, m := range f.Modules {
+		if !gen.ValidID(m.ID) || seen[m.ID] {
+			return nil, fmt.Errorf("%s: invalid or duplicate module %q", tree.Catalog, m.ID)
 		}
-		if d, err = list(); err != nil {
-			return "", err
+		seen[m.ID] = true
+		if m.Package != tree.Module+"/modules/"+m.ID {
+			return nil, fmt.Errorf("%s: module %s package is outside its declared tree", tree.Catalog, m.ID)
 		}
-		if d == "" {
-			return "", fmt.Errorf("go list -m %s: no directory after go mod download", module)
+		if m.Web != "" && m.Web != "modules/"+m.ID+"/web/index.tsx" {
+			return nil, fmt.Errorf("%s: module %s web entry must follow modules/<id>/web/index.tsx", tree.Catalog, m.ID)
+		}
+		for _, item := range m.RegistryItems {
+			if !gen.ValidID(item) {
+				return nil, fmt.Errorf("%s: invalid registry item %q", tree.Catalog, item)
+			}
 		}
 	}
-	return d, nil
+	return &f, nil
 }

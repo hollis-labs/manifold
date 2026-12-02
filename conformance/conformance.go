@@ -128,8 +128,14 @@ type Repo interface {
 
 // Options are how Check runs.
 type Options struct {
-	// Modules are Surface's modules and SurfaceVersion the version they were read at
-	// (default: the catalog's, catalog.SurfaceModules).
+	// CoreViews supplies already inspected SDK IDs (e.g. fixtures). Nil reads the app-selected SDK.
+	CoreViews []string
+	// Engine defaults to the app-selected generator for disk checks.
+	Engine manifest.Engine
+	// ModuleDir resolves explicit sources from the app graph (nil = manifest.GoListDir).
+	ModuleDir manifest.GoModuleDir
+	// Modules are the legacy Surface catalog; explicit sources use their app-selected catalogs.
+	// SurfaceVersion is the version of this legacy catalog.
 	Modules        []catalog.Module
 	SurfaceVersion string
 	// Core is Manifold's core set (nil = manifest.DefaultCore()).
@@ -144,11 +150,8 @@ type Options struct {
 }
 
 func (o Options) withDefaults() Options {
-	if o.Modules == nil {
-		mods, v, err := catalog.SurfaceModules()
-		if err == nil {
-			o.Modules, o.SurfaceVersion = mods, v
-		}
+	if o.ModuleDir == nil {
+		o.ModuleDir = manifest.CachedGoListDir()
 	}
 	if o.Core == nil {
 		c := manifest.DefaultCore()

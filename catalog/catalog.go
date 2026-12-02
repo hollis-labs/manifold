@@ -1,10 +1,6 @@
-// Package catalog is what can go into a Manifold app: every Surface module with its views,
-// commands, tools and settings, the presets an app can be scaffolded from, and the current
-// version line. It only reads.
-//
-// The Surface modules are generated at build time from the Surface release go.mod pins
-// (internal/catalogen) and embedded here; the presets are read over the GitHub API at the
-// line's Surface tag and Substrate commit.
+// Package catalog describes reusable modules and app presets. Module metadata is enriched
+// from the published collection selected by this producer checkout. The embedded snapshot
+// is for catalog browsing, never authority for another app's generation or conformance.
 package catalog
 
 import (
@@ -14,16 +10,16 @@ import (
 	"sync"
 	"time"
 
+	"github.com/hollis-labs/manifold/internal/modulecatalog"
 	"github.com/hollis-labs/manifold/inventory"
 )
 
-// The Surface modules, from the Surface release go.mod pins. catalogen writes the file in two
-// steps: the list of module packages to import (from `go list`), then the manifests they
-// register. TestGeneratedIsCurrent in internal/catalogen fails when it is out of date.
+// The collection's generated envelope supplies package discovery; catalogen enriches it
+// with Go manifests. The legacy SurfaceModules API and JSON key remain wire-compatible.
 //
 //go:generate go run ../internal/catalogen/importsgen -o ../internal/catalogen/imports_gen.go
-//go:generate go run ../internal/catalogen -o surface_modules.json
-//go:embed surface_modules.json
+//go:generate go run ../internal/catalogen -o collection_modules.json
+//go:embed collection_modules.json
 var surfaceModulesJSON []byte
 
 // Catalog is GET /catalog's catalog.
@@ -35,51 +31,20 @@ type Catalog struct {
 	Errors         []string       `json:"errors,omitempty"`
 }
 
-// Module is one Surface module: what its manifest registers.
-type Module struct {
-	ID    string `json:"id"`
-	Title string `json:"title"`
-	About string `json:"about,omitempty"`
-	// Package is the Go import path that registers it.
-	Package  string    `json:"package"`
-	Views    []View    `json:"views"`
-	Commands []Command `json:"commands"`
-	Tools    []Tool    `json:"tools"`
-	Settings []Setting `json:"settings"`
-	// Store says the module declares a local store: <data>/modules/<id>/<id>.db.
-	Store bool `json:"store,omitempty"`
-	// Kinds are the item kinds the module declares (Manifest.Kinds), for its single-item views
-	// and /o/<kind>/<id> links. Empty while the Surface pinned has no Manifest.Kinds.
-	Kinds []string `json:"kinds,omitempty"`
-}
+// Module is the shared catalog declaration.
+type Module = modulecatalog.Module
 
-// View is a module's view.
-type View struct {
-	ID    string `json:"id"`
-	Title string `json:"title"`
-	Menu  bool   `json:"menu,omitempty"`
-	Multi bool   `json:"multi,omitempty"`
-}
+// View is the shared catalog declaration.
+type View = modulecatalog.View
 
-// Command is a module's command.
-type Command struct {
-	ID    string `json:"id"`
-	Title string `json:"title"`
-}
+// Command is the shared catalog declaration.
+type Command = modulecatalog.Command
 
-// Tool is a module's agent tool. Level is the one in force: Surface treats an empty or
-// unknown level as "write".
-type Tool struct {
-	Name        string `json:"name"`
-	Level       string `json:"level"`
-	Description string `json:"description"`
-}
+// Tool is the shared catalog declaration.
+type Tool = modulecatalog.Tool
 
-// Setting is a module's live setting.
-type Setting struct {
-	Key   string `json:"key"`
-	Title string `json:"title,omitempty"`
-}
+// Setting is the shared catalog declaration.
+type Setting = modulecatalog.Setting
 
 // Preset sources.
 const (
@@ -114,17 +79,13 @@ type Input struct {
 	Enum        []string `json:"enum,omitempty"`
 }
 
-// ModulesFile is the generated file's shape: the Surface version the modules were read from
-// and the modules, sorted by id.
-type ModulesFile struct {
-	Surface string   `json:"surface"`
-	Modules []Module `json:"modules"`
-}
+// ModulesFile is the generated collection envelope.
+type ModulesFile = modulecatalog.ModulesFile
 
 var embedded = sync.OnceValues(func() (ModulesFile, error) {
 	var f ModulesFile
 	if err := json.Unmarshal(surfaceModulesJSON, &f); err != nil {
-		return ModulesFile{}, fmt.Errorf("surface_modules.json: %w", err)
+		return ModulesFile{}, fmt.Errorf("collection_modules.json: %w", err)
 	}
 	return f, nil
 })
@@ -132,14 +93,14 @@ var embedded = sync.OnceValues(func() (ModulesFile, error) {
 // SurfaceModulesJSON is the embedded file as generated.
 func SurfaceModulesJSON() []byte { return append([]byte(nil), surfaceModulesJSON...) }
 
-// SurfaceModules are the embedded Surface modules, sorted by id, and the Surface version they
-// were read from. The slice is shared: do not change it.
+// SurfaceModules returns the embedded collection snapshot and its producer SDK version.
+// The legacy name is retained for API compatibility. The slice is shared: do not change it.
 func SurfaceModules() ([]Module, string, error) {
 	f, err := embedded()
 	return f.Modules, f.Surface, err
 }
 
-// FindModule is the embedded Surface module with this id.
+// FindModule finds a module in the browsing snapshot, not an app-selected source.
 func FindModule(id string) (Module, bool) {
 	mods, _, _ := SurfaceModules()
 	for _, m := range mods {

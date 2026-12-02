@@ -1,5 +1,5 @@
-// Command catalogen writes catalog/surface_modules.json: every Surface module at the version
-// go.mod pins, with its views, commands, tools and settings, sorted by id.
+// Command catalogen writes catalog/collection_modules.json: every module in the collection
+// selected by go.mod, with its views, commands, tools and settings, sorted by id.
 //
 // It blank-imports every module package (imports_gen.go, written by importsgen) and reads the
 // manifests they register. A package that cannot be built in this Go module is read from its
@@ -24,7 +24,7 @@ import (
 )
 
 func main() {
-	out := flag.String("o", "surface_modules.json", "the file to write")
+	out := flag.String("o", "collection_modules.json", "the file to write")
 	flag.Parse()
 	b, warnings, err := Generate()
 	for _, w := range warnings {
@@ -42,7 +42,7 @@ func main() {
 
 // Generate is the file's content, and what could not be read exactly.
 func Generate() ([]byte, []string, error) {
-	version, err := modlist.SurfaceVersion()
+	collection, err := modlist.Collection()
 	if err != nil {
 		return nil, nil, err
 	}
@@ -79,12 +79,20 @@ func Generate() ([]byte, []string, error) {
 	for path := range reg {
 		return nil, nil, fmt.Errorf("%s is imported but go list no longer finds it: run go generate ./catalog", path)
 	}
+	for i := range mods {
+		for _, entry := range collection.Modules {
+			if entry.Package == mods[i].Package {
+				mods[i].Web, mods[i].RegistryItems = entry.Web, entry.RegistryItems
+				break
+			}
+		}
+	}
 	sort.Slice(mods, func(i, j int) bool { return mods[i].ID < mods[j].ID })
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
 	enc.SetEscapeHTML(false)
 	enc.SetIndent("", "  ")
-	if err := enc.Encode(catalog.ModulesFile{Surface: version, Modules: mods}); err != nil {
+	if err := enc.Encode(catalog.ModulesFile{Surface: collection.Surface, Modules: mods}); err != nil {
 		return nil, nil, err
 	}
 	return buf.Bytes(), warnings, nil

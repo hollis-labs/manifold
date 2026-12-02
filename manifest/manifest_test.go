@@ -23,7 +23,7 @@ func sharedDir(t *testing.T) GoModuleDir {
 		t.Fatal(err)
 	}
 	return func(_, module string) (string, error) {
-		if module != SharedModules[0].Module {
+		if module != "github.com/hollis-labs/surface" {
 			t.Errorf("looked up %s", module)
 		}
 		return dir, nil
@@ -200,7 +200,7 @@ func TestResolveNotFound(t *testing.T) {
 		t.Errorf("err %v", err)
 	}
 	// The app's own module path is not looked up as a shared tree.
-	if s := Sources(root, SharedModules[0].Module, nil); len(s) != 1 {
+	if s := SourcesFrom(root, SharedModules[0].Module, nil, SharedModules); len(s) != 1 {
 		t.Errorf("an app inside the shared module got %d sources", len(s))
 	}
 }
@@ -265,7 +265,7 @@ func TestFindDefault(t *testing.T) {
 func TestGenerateWrites(t *testing.T) {
 	root := t.TempDir()
 	copyTree(t, filepath.Join("testdata", "repo"), root)
-	r, err := Generate(t.Context(), filepath.Join(root, "cmd", "desk", FileName), Options{Dir: sharedDir(t), SkipSubstrate: true})
+	r, err := Generate(t.Context(), filepath.Join(root, "cmd", "desk", FileName), Options{Dir: sharedDir(t), Engine: LinkedEngine, SkipSubstrate: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -303,7 +303,7 @@ func TestGenerateWrites(t *testing.T) {
 	if err := os.WriteFile(bad, []byte("app: bad\nmodules: {add: [notes]}\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Generate(t.Context(), bad, Options{Dir: sharedDir(t), SkipSubstrate: true}); err == nil {
+	if _, err := Generate(t.Context(), bad, Options{Dir: sharedDir(t), Engine: LinkedEngine, SkipSubstrate: true}); err == nil {
 		t.Error("an invalid manifest generated")
 	}
 	if _, err := os.Stat(filepath.Join(root, "cmd", "bad", "surface_wiring.go")); !os.IsNotExist(err) {
