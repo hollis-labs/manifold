@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0] - 2026-12-02
+
+- Add offline, read-only local app inspection with declared/effective runtime and isolated-tool contracts, selected-release source/docs, web/UI selections, module ownership and actionable unknowns.
+- Expose creation preview through a thin preboot CLI and additive structured steps with argv, cwd, prerequisites and effects; preserve existing preview text and APIs.
+- Show preboot and actual forwarded SDK help without serving, and make successful command help exit zero.
+- Add standalone start-here and selected-release guidance in the independently versioned desk preset source; preserve existing apps' authored instructions and selected contracts.
+
 ## [0.2.0] - 2026-12-02
 
 - Consume the published destination Folio and scaffolding modules in the existing new-app UI/tool preview and reproduction path. Prefer the maintained identity-enabled desk, retain explicit legacy choices and SDK defaults, derive the Go floor from the selected BOM, and isolate the published generator tool.

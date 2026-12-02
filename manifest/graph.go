@@ -2,6 +2,7 @@ package manifest
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -47,7 +48,37 @@ func CachedGoListDir() GoModuleDir {
 // Inspection cannot edit app go.mod/go.sum, even when Go needs additional checksums.
 func GoListDir(root, module string) (string, error) { return CachedGoListDir()(root, module) }
 
+// GraphModule is metadata from Go's effective module graph, including replacements.
+// Dir is empty when the selected source is not cached.
+type GraphModule struct {
+	Path    string
+	Version string
+	Dir     string
+	Main    bool
+	Replace *GraphModule
+	Error   *struct{ Err string }
+}
+
+// InspectGraph resolves the selected app graph offline, without modifying its modfiles.
+// It never downloads a toolchain or module; callers must report unavailable graph/source
+// metadata as unknown rather than substituting the tool's graph.
+func InspectGraph(ctx context.Context, root string) ([]GraphModule, error) {
+	return readGraph(ctx, root, true)
+}
+
 func moduleDirs(root string) (map[string]string, error) {
+	modules, err := readGraph(context.Background(), root, false)
+	if err != nil {
+		return nil, err
+	}
+	dirs := map[string]string{}
+	for _, m := range modules {
+		dirs[m.Path] = m.Dir
+	}
+	return dirs, nil
+}
+
+func readGraph(ctx context.Context, root string, offline bool) ([]GraphModule, error) {
 	tmp, err := os.MkdirTemp("", "manifold-graph-")
 	if err != nil {
 		return nil, err
@@ -65,24 +96,24 @@ func moduleDirs(root string) (map[string]string, error) {
 			return nil, err
 		}
 	}
-	// -modfile keeps any Go bookkeeping in the disposable copy. CWD stays at the app
-	// root so relative replacements still mean what they mean to an app build.
-	c := exec.Command("go", "list", "-mod=readonly", "-modfile="+filepath.Join(tmp, "go.mod"), "-m", "-json", "all")
-	c.Dir = root
-	c.Env = appGoEnv()
+	// CWD remains the app root: relative replacements keep their build meaning.
+	c := exec.CommandContext(ctx, "go", "list", "-mod=readonly", "-modfile="+filepath.Join(tmp, "go.mod"), "-m", "-json", "all")
+	c.Dir, c.Env = root, appGoEnv()
+	if offline {
+		// Offline metadata inspection is not a build or dependency preparation. No
+		// proxy/VCS/toolchain/telemetry or checksum-server contact is permitted.
+		c.Env = append(c.Env, "GOPROXY=off", "GONOPROXY=none", "GOSUMDB=off", "GOVCS=*:off", "GOTOOLCHAIN=local", "GOTELEMETRY=off")
+	}
 	var stderr strings.Builder
 	c.Stderr = &stderr
 	raw, err := c.Output()
 	if err != nil {
 		return nil, fmt.Errorf("inspect app's effective Go graph read-only (resolve dependency/pin or checksum requirements explicitly before retrying): %w: %s", err, strings.TrimSpace(stderr.String()))
 	}
-	dirs := map[string]string{}
+	var modules []GraphModule
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	for {
-		var m struct {
-			Path, Dir string
-			Error     *struct{ Err string }
-		}
+		var m GraphModule
 		if err := dec.Decode(&m); err == io.EOF {
 			break
 		} else if err != nil {
@@ -91,9 +122,9 @@ func moduleDirs(root string) (map[string]string, error) {
 		if m.Error != nil {
 			return nil, fmt.Errorf("inspect %s: %s", m.Path, m.Error.Err)
 		}
-		dirs[m.Path] = m.Dir
+		modules = append(modules, m)
 	}
-	return dirs, nil
+	return modules, nil
 }
 
 // appGoEnv is the deliberate app-module boundary for inspection, generation and the

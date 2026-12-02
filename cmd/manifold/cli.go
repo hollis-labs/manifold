@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -26,14 +27,28 @@ func init() {
 	if len(os.Args) < 2 {
 		return
 	}
+	if len(os.Args) == 2 && (os.Args[1] == "--help" || os.Args[1] == "-h" || os.Args[1] == "help") {
+		printPrebootHelp(os.Stdout)
+		return // Surface prints its actual forwarded help, without booting a service.
+	}
+	if len(os.Args) == 3 && os.Args[1] == "help" {
+		switch os.Args[2] {
+		case "apps", "drift", "generate", "check", "pins", "inspect", "preview":
+			os.Args = []string{os.Args[0], os.Args[2], "--help"}
+		}
+	}
 	switch os.Args[1] {
-	case "apps", "drift", "generate", "check", "pins":
+	case "apps", "drift", "generate", "check", "pins", "inspect", "preview":
 	default:
 		return
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	var code int
 	switch os.Args[1] {
+	case "inspect":
+		code = runInspect(ctx, os.Args[2:], os.Stdout, os.Stderr)
+	case "preview":
+		code = runPreview(ctx, os.Args[2:], os.Stdout, os.Stderr)
 	case "pins":
 		code = runPins(ctx, os.Args[2:], os.Stdout, os.Stderr)
 	case "generate":
@@ -59,6 +74,9 @@ func runCLI(ctx context.Context, cmd string, args []string, stdout, stderr io.Wr
 		fs.PrintDefaults()
 	}
 	if err := fs.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
 		return 2
 	}
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Minute)

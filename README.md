@@ -10,6 +10,34 @@ A Surface desk app on Surface v0.29.0: a Go server (`github.com/hollis-labs/surf
 (`@hollis-labs/surface-page`), with one module of its own, `manifold`. It was scaffolded with Folio's
 `surface-desk` preset (`.folio.yaml`) and is wired from `cmd/manifold/manifold.yaml`.
 
+## Start here: local app work
+
+For an app checkout, read its authored AGENTS/README, manifest and runtime/tool pins first.
+App-owned modules and composition stay in the app; the selected SDK and independent Manifold
+tool need no coordinated upgrade for a feature within their contracts.
+
+A CLI version advertising these commands provides local discovery and factory preview:
+
+```sh
+manifold inspect -f cmd/myapp/manifold.yaml --json
+manifold preview --list --json
+manifold preview --preset manifold-desk --input repo_name=my-app --input shared_modules=notes --json
+```
+
+In an external app, invoke the selected isolated tool from the app root with
+`GOWORK=off go tool -modfile=tools/go.mod manifold` followed by those arguments.
+Inspect is offline/read-only; preview renders removed temporary scratch and returns creation
+steps rather than executing them. Tool compilation/download is a separate preparation step.
+A partial report is not a passed check. Use `manifold help`/`--help` for preboot and forwarded
+commands, and [local discovery](discovery/README.md) for report fields, selected-release docs,
+unknowns, bootstrap and distinct fleet/live-app modes. Older tool pins require capability
+checks and fallback to the app's authored inputs, not an assumed upgrade.
+
+Follow reviewed preview steps through the real Folio CLI/preset pack, then the app's normal
+setup/generate/UI/check workflow. The maintained desk, plain web and Folio service presets
+serve different app shapes. Existing apps adopt guidance deliberately, preserving authored
+instructions, policy and independent release cadence.
+
 ## What it shows
 
 - **Apps** (`manifold`): every repository in hollis-labs, hollis-skunkworks and hollis-projects with a
@@ -32,8 +60,9 @@ A Surface desk app on Surface v0.29.0: a Go server (`github.com/hollis-labs/surf
   a `.folio.yaml` from a `surface-*` or `manifold-*` preset; a package.json depending on
   `@hollis-labs/surface-page`. A `fleet-deploy/v1` deploy.yaml is listed as supporting evidence after a sign,
   never alone: ordinary services deploy the same way. Running Cerberus apps with no manifest are listed too.
-- **CLI**: `manifold apps [--json]`, `manifold drift [--json]`, `manifold generate [-f path] [--install-ui]` and
-  `manifold check [-f path] [--json] [--no-generate]`.
+- **CLI**: local `manifold inspect [-f path] [--json]` and `manifold preview` discovery;
+  optional fleet `manifold apps [--json]` and `manifold drift [--json]`; `manifold generate [-f path] [--install-ui]`
+  and `manifold check [-f path] [--json] [--no-generate]`. See `manifold help` and each command's help.
 - **Apps are found by their manifest**: `manifold.yaml` (preferred), or `surface.yaml` for an app that has
   not moved yet. Each app records which one it was found by (`manifest`).
 

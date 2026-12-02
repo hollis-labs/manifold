@@ -115,6 +115,7 @@ type NewAppToolResult struct {
 	Warnings    []string           `json:"warnings"`
 	Errors      []string           `json:"errors"`
 	NextSteps   []string           `json:"next_steps"`
+	Steps       []newapp.Step      `json:"steps"`
 }
 
 // NewAppToolEntry is one file in the tool's list.
@@ -128,7 +129,7 @@ func toolResult(p *newapp.Preview) NewAppToolResult {
 	out := NewAppToolResult{
 		Preset: p.Preset, Source: p.Source, Version: p.Version, Inputs: p.Inputs,
 		Files: []NewAppToolEntry{}, KeyFiles: []NewAppToolFile{}, TreeSummary: p.TreeSummary,
-		Warnings: p.Warnings, Errors: p.Errors, NextSteps: p.NextSteps,
+		Warnings: p.Warnings, Errors: p.Errors, NextSteps: p.NextSteps, Steps: p.Steps,
 	}
 	for _, f := range p.Files {
 		out.Files = append(out.Files, NewAppToolEntry{Path: f.Path, Size: f.Size, Layer: f.Layer})

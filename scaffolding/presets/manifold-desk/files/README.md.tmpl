@@ -22,6 +22,86 @@ If a selected registry item reports additional npm dependencies, install its exa
 printed requirements and commit the lock before typechecking/building.
 The plain `surface-app` preset and legacy `surface-desk` are separate paths.
 
+## Local inspection
+
+Start with authored inputs: `cmd/{{ .inputs.repo_name }}/manifold.yaml` identifies the app and selected modules;
+`go.mod` declares runtime requirements, `tools/go.mod` declares the independent Manifold CLI requirements,
+`package.json` selects web packages and `ui.lock.json` selects the Surface UI registry.
+`.folio.yaml` records preset provenance. None requires a running app or a configured agent system.
+
+A tool version advertising `inspect` supports this local, offline, read-only report from the app root:
+
+```sh
+GOWORK=off go tool -modfile=tools/go.mod manifold inspect -f cmd/{{ .inputs.repo_name }}/manifold.yaml --json
+```
+
+It reports declared/effective selections, ownership, selected source/docs locations and actionable unknowns.
+Check the selected tool's help first. Older tools may not expose inspect; read the inputs above and matching
+cached/released source instead of assuming the capability exists or forcing a framework upgrade.
+Go may need to download or compile the selected tool before invoking it: use a prepared tool/cache for an offline
+run. Missing source is a diagnosis, not permission for inspection to fetch dependencies or regenerate files.
+`make app-deps` explicitly downloads the app graph when preparation is intended; tool downloads alone do not
+prepare selected collection sources.
+
+For preset drift, reuse a selected Folio CLI and its matching preset pack: `folio inspect . --json`.
+Check its help and `.folio.yaml` for pack provenance; supply the same `--preset-pack` used to create the app.
+A zero exit means Folio produced a report, not that every file is unchanged. Manifold `check --no-generate`
+is likewise partial conformance, not the full build/check gate. Fleet `apps`/`drift` inventory can use external
+services; it is separate from local inspection. Live `tools`/`call` commands contact an authenticated running app.
+
+For another app, a selected tool advertising `preview` can list its compiled presets and preview a desk:
+
+```sh
+GOWORK=off go tool -modfile=tools/go.mod manifold preview --list --json
+GOWORK=off go tool -modfile=tools/go.mod manifold preview --preset manifold-desk --input repo_name=my-app --input shared_modules=notes --json
+```
+
+Omit `shared_modules` for an app-owned-only starter. Preview renders temporary files and removes them; it does
+not create an app in this checkout or execute creation steps. Review JSON `steps` (argv, cwd, env, purpose,
+prerequisites and effects) before executing the returned exact-pack/Folio commands. Existing `next_steps` text
+remains available. Older tools can use their existing New app UI/tool preview or a released Folio CLI with its
+matching pack; a newer command must be selected deliberately, not assumed from current documentation.
+
+## Selected-release documentation
+
+Use the selected version, not default-branch documentation. Inspection can locate available source/docs;
+otherwise read the dependency metadata above. Direct requirements are declarations, not proof of the full effective
+Go graph: transitive requirements or replacements can change its selection. Use inspection's declared/effective
+report or readonly full-graph resolution; if unavailable, mark the effective selection unknown rather than infer it
+from a direct requirement. After explicit dependency preparation, Go module metadata's `Dir`
+identifies cached source for that module/version. The app's Surface module provides `docs/writing-a-module.md`,
+`docs/building-a-view.md`, `docs/gui.md` and `docs/sign-in.md`; its public Go contract is `module/`.
+Use `tools/go.mod`'s Manifold version for `manifest/README.md` and CLI documentation, and the app's selected
+Substrate source for identity/mechanism docs. Shared module guidance belongs to the selected collection's
+README and modules, when that optional dependency is present. Inspect installed web package exports/types
+in `node_modules`, matching `package.json`/the lock, rather than adding ambient stand-ins for missing SDK APIs.
+
+If selected source is not cached, report the exact missing module/version. With network preparation authorized,
+use the app's supported dependency workflow, or read the repository at that exact release tag/Origin commit.
+An older app follows its own selected SDK docs; if that release lacks a guide/API, state the gap rather than
+substituting current main or inventing a compatible export. A cached path or existing tag alone does not prove
+a public release's consumer readiness. The selected Substrate BOM remains the platform pin authority.
+
+## Authored inputs and the build loop
+
+Edit app modules and `cmd/{{ .inputs.repo_name }}/manifold.yaml`; keep the CLI in its tools module.
+`make setup` installs dependencies, generates Go/web wiring, installs the selected UI closure, tidies the app
+and finalizes graph checksums. `make generate` rewrites wiring; `make install-ui` additionally installs declared
+UI requirements. These commands can write files and download dependencies. Review and track the resulting
+Go/npm locks, UI copies and generated files before `make check`. That gate also regenerates to detect stale
+outputs, verifies registry copies, lints, typechecks actual selected web sources, builds, vets and runs race tests.
+It does not start the app; `make serve` and `npm run dev` do. Keep runtime verification in disposable HOME/XDG/data
+roots without inherited credentials; `make serve` only selects a data directory, it does not provide that isolation.
+
+Generated outputs under `cmd/{{ .inputs.repo_name }}` (except the authored manifest) and `web/src/generated`
+should be regenerated, not patched. Installed `src/components/ui` copies follow the selected Surface UI registry;
+that component source is distinct from the optional Registry service. App code and intentional integrations
+remain app-owned. Feature work within installed contracts needs no producer edit or coordinated fleet upgrade.
+
+Existing apps can adopt this routing guidance by merging relevant sections into their own AGENTS.md/README,
+preserving their authored instructions, security policy, custom workflow and selected releases. Do not overwrite
+an app's guidance wholesale with a new preset or treat Folio sync as permission to discard local instructions.
+
 ## Owner setup and automation
 
 Use the SAME absolute {{ .computed.env_prefix }}_DATA_DIR and operator config for
@@ -44,6 +124,12 @@ with explicit `{{ .inputs.repo_name }}.read` and, only for agents that need acti
 `{{ .inputs.repo_name }}.use` scopes. The CLI's --out writes the secret to a file;
 never put it in source. Read-only keys cannot invoke MCP POST actions. The owner
 can revoke keys through the existing identity machinery.
+
+After starting the app and setting the same private data/operator environment, `./bin/{{ .inputs.repo_name }} tools`
+lists its live tools. `./bin/{{ .inputs.repo_name }} call start_greet '{"name":"Developer"}'` invokes the starter's
+local example tool. Discover each selected tool's schema before other calls; calls may mutate app data or reach
+an explicitly configured provider. These are runtime API calls, not offline source inspection. Local help
+(`./bin/{{ .inputs.repo_name }} tools --help`) describes the command without contacting a running server.
 
 ## Data and backups
 

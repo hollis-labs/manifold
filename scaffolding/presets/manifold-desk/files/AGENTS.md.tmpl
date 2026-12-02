@@ -9,9 +9,27 @@ everything else in `cmd/{{ .inputs.repo_name }}/`, and `web/src/generated/`, is 
 An app whose interface is built on Surface's registry: the frame and views, from `@surface` components.
 {{- end }}
 
+## Start here
+
+This app is standalone. Working on it does not require an agent seat, Tesseract, Tether or a Registry service.
+Use this checkout's selected contracts; optional services/providers belong to the app's deliberate configuration.
+
+| Task | Start with |
+|---|---|
+| Identify the app and its contracts | `cmd/{{ .inputs.repo_name }}/manifold.yaml`, `go.mod`, `tools/go.mod`, `package.json` and `ui.lock.json`; [selected-release docs](README.md#selected-release-documentation) |
+| Inspect locally, without serving | [local inspection](README.md#local-inspection); use a selected tool's advertised capabilities, preserving unknowns when source is unavailable |
+| Add or change a feature | `modules/start` is the example; own Go/tools in `modules/<id>/`, views in `modules/<id>/web/`, selection in `modules.add` |
+| Generate and verify | `make setup` for initial dependencies; `make generate` after composition changes, `make install-ui` for declared UI needs, then review/track outputs and `make check` |
+| Discover or call live tools | [owner setup and automation](README.md#owner-setup-and-automation); the app must be running with the matching private data/config and authorized access |
+
+The manifest, app modules, this AGENTS.md and app configuration are authored inputs. Generated Go/web wiring
+and portable source declarations are committed outputs: edit their inputs and regenerate. Installed UI registry
+copies are verified upstream files, not app-owned component implementations. Detailed interface rules below apply
+when changing views; they do not require UI work for a Go-only feature. See the README for workflow effects and checks.
+
 ## The interface
 
-Its rules are Surface's. Read `docs/building-a-view.md` and `docs/gui.md` in github.com/hollis-labs/surface before you style anything.
+Its rules are Surface's. Before styling, read `docs/building-a-view.md` and `docs/gui.md` from the selected Surface release, using the [documentation route](README.md#selected-release-documentation).
 
 - **Anything that draws comes from the registry.** Build views from `@/components/ui/*`, arranged with Tailwind
   utilities. No raw `<button>`, `<input>`, `<select>` or `<textarea>`: lint fails.
@@ -28,7 +46,6 @@ Its rules are Surface's. Read `docs/building-a-view.md` and `docs/gui.md` in git
 - **Need a component or a variant that is not there?** If the registry has it, install it: `npx surface-ui add <name>` (the
   list is `registry/registry.json` in the Surface repository). If it does not, ask Surface's owner for it, saying what it is
   for and where it is needed; do not build a lookalike here and do not restyle an existing one at the call site.
-
 
 ## Commands
 
@@ -56,17 +73,17 @@ commit.
 
 - A module imports `github.com/hollis-labs/surface/module` and nothing else of Surface. Its view imports only
   `@hollis-labs/surface-page/sdk` and the installed components. `docs/writing-a-module.md` in the Surface repository is the
-  guide; `modules/start` is the smallest example. A new module is listed under `modules:` in `manifold.yaml`, then
+  guide; `modules/start` is the smallest example. A new module is listed under `modules.add` in `manifold.yaml`, then
   `make generate`; a shared module is selected explicitly from the pinned collection.
 - Agent tools are Go (`module.Tool`), never page code. The desk is the server's: a view asks the desk, it does not keep
   window state.
-- Tests and browser checks use a throwaway `{{ .computed.env_prefix }}_DATA_DIR`.
+- Runtime tests and browser checks use throwaway `{{ .computed.env_prefix }}_DATA_DIR`, HOME and XDG config/data/cache/state roots, without installed provider credentials. A data-directory override alone does not isolate user configuration.
 {{- end }}
 
 ## Composition and tooling
 
 Manifold is pinned independently in tools/go.mod. Run it from the app root with
-`go tool -modfile=tools/go.mod manifold`; never add it to the runtime go.mod.
+`GOWORK=off go tool -modfile=tools/go.mod manifold`; never add it to the runtime go.mod.
 `modules.sources` is explicit. Shared modules come from the selected collection
 and its collection.json; app-owned modules win locally. `make install-ui` installs
 only the page, selected collection and app-owned UI requirements. Add app-owned

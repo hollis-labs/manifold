@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -11,6 +12,11 @@ import (
 )
 
 func runPins(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+	if len(args) == 1 && (args[0] == "--help" || args[0] == "-h") {
+		fmt.Fprintln(stdout, "usage: manifold pins <sync|check|substrate-version> [--root DIR]")
+		fmt.Fprintln(stdout, "Producer platform pins from the selected Substrate BOM; sync writes files and may fetch the BOM. Not local app inspection.")
+		return 0
+	}
 	if len(args) == 0 || (args[0] != "sync" && args[0] != "check" && args[0] != "substrate-version") {
 		fmt.Fprintln(stderr, "usage: manifold pins <sync|check|substrate-version> [--root DIR]")
 		return 2
@@ -20,6 +26,9 @@ func runPins(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	fs.SetOutput(stderr)
 	root := fs.String("root", ".", "Manifold repository root")
 	if err := fs.Parse(args[1:]); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
 		return 2
 	}
 	if fs.NArg() != 0 {
