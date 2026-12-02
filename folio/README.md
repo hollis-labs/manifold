@@ -7,11 +7,12 @@ text/template tree) into a new project directory, with a `.folio.yaml`
 breadcrumb recording exactly what was generated so the project can be
 inspected and synced later when the preset evolves.
 
-## Preparation status
+## Destination release and cutover
 
 This is the history-preserving destination for Folio in Manifold, with module path
-`github.com/hollis-labs/manifold/folio`. It has no destination release yet. Build
-from this checkout for review; do not use an invented destination version.
+`github.com/hollis-labs/manifold/folio`. Its first destination release is
+`v0.1.0`, tagged `folio/v0.1.0`. Pin that module version explicitly; the root
+creation path and independent preset pack have separate cutover milestones.
 Substrate continues maintaining its Folio source and Surface its preset pack
 until verified cutover. See [the destination pack](../scaffolding/README.md) for
 what remains before a new app can use the independent module collection.

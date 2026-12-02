@@ -4,7 +4,7 @@ All notable changes to folio are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project adheres
 to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## Unreleased
+## [0.1.0] - 2026-12-02
 
 ### Changed
 
@@ -17,12 +17,12 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   rejected before valid credentials could reach the scope checks; production
   host/auth policy is unchanged.
 
-- Prepare the independent `github.com/hollis-labs/manifold/folio` module in
+- Publish the independent `github.com/hollis-labs/manifold/folio` module in
   Manifold with preserved source history. Generic presets and renderer behavior
   are retained. Destination CI runs the real Substrate consumer harness using
   Manifold’s own Substrate pin; `manifold pins sync/check` delegates to that
-  release’s BOM. This is an unreleased preparation candidate, not source
-  deprecation or a completed ownership cutover.
+  release’s BOM. This first destination release does not deprecate the source or complete
+  the ownership cutover.
 
 - Folio's writer now imports the materialize engine from its new home,
   `github.com/hollis-labs/libs/harness/core/workspace/materialize` (and its

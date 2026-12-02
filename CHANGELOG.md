@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Add history-preserving independent Folio and scaffolding modules. Folio has its first destination release; the new Manifold desk preset and root creation-path cutover remain staged. Existing apps and legacy presets retain their pins.
+
 ## [0.1.0] - 2026-12-02
 
 - Generate Go, web, Vite, TypeScript and selected registry requirements from one app-selected manifest/source plan, consuming the independently released module collection.

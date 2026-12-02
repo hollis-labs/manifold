@@ -228,8 +228,9 @@ app, switch active seats or complete the separate Folio/preset cutover.
 
 `folio/` and `scaffolding/` are independent Go modules imported with history for
 Manifold’s tooling cutover. The renderer and generic presets live in `folio`;
-Surface-specific templates live in `scaffolding`. Both are unreleased destination
-candidates. The app’s existing `newapp` consumer keeps its published source pins
+Surface-specific templates live in `scaffolding`. Folio has its first destination
+release, `folio/v0.1.0`; the preset pack remains a destination candidate.
+The app’s existing `newapp` consumer keeps its published source pins
 until the destination modules can be consumed at real releases. The shared
 module collection is already published; the root creation-path integration remains staged. See [the pack’s cutover steps](scaffolding/README.md#release-dependent-cutover).
 
