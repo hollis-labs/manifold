@@ -35,9 +35,9 @@ import (
 // SurfaceVersion is this producer's SDK release, not every preset's default.
 var SurfaceVersion = strings.TrimPrefix(SurfaceModVersion, "v")
 
-// GeneratorVersion is the published CLI supporting modules.sources, independently
+// GeneratorVersion is the published app CLI with source composition and agent discovery, independently
 // of the factory release. An explicit render input may select another release.
-const GeneratorVersion = "v0.1.0"
+const GeneratorVersion = "v0.3.0"
 
 // Limits.
 const (
