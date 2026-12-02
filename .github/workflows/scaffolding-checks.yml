@@ -32,10 +32,30 @@ jobs:
           node-version: "24"
       - run: go vet ./...
       - run: go test -race ./...
-      # This proves the preserved Surface preset path, not the unreleased
-      # feature-bearing published Manifold CLI cutover. Keep that distinction in release evidence.
+      # Keep the preserved legacy consumer path alongside modern composition.
       - name: Published Surface consumer acceptance
         env:
           FOLIO_SURFACE_ACCEPTANCE: all
           FOLIO_REQUIRE_TOOLS: "1"
         run: go test -run TestSurfacePresets_Acceptance -count=1 -v .
+      - name: Validate the selected Substrate BOM mirror
+        working-directory: .
+        run: go run ./cmd/manifold pins check
+      - name: Published Manifold consumer acceptance (including cold app cache)
+        env:
+          FOLIO_MANIFOLD_ACCEPTANCE: "1"
+          FOLIO_MANIFOLD_VERSION: v0.1.0
+          FOLIO_REQUIRE_TOOLS: "1"
+        run: |
+          export FOLIO_GO_VERSION=$(awk -F'"' '/^  version:/ { print $2; exit }' ../folio/platform-pins.yaml)
+          test -n "$FOLIO_GO_VERSION"
+          go test -race -run TestManifoldDeskAcceptance -count=1 -timeout=15m -v .
+      - uses: golangci/golangci-lint-action@v7
+        with:
+          version: v2.11.4
+          working-directory: scaffolding
+      - name: govulncheck
+        run: |
+          version=$(awk -F'"' '/^  govulncheck_version:/ { print $2 }' ../folio/platform-pins.yaml)
+          test -n "$version"
+          go run "golang.org/x/vuln/cmd/govulncheck@$version" ./...

@@ -4,8 +4,8 @@ import (
 	"io/fs"
 	"testing"
 
+	"github.com/hollis-labs/manifold/folio/service"
 	"github.com/hollis-labs/manifold/scaffolding"
-	"github.com/hollis-labs/substrate/folio/service"
 )
 
 func TestSurfacePresetDiscovery(t *testing.T) {

@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/hollis-labs/manifold/folio"
+	"github.com/hollis-labs/manifold/folio/service"
 	"github.com/hollis-labs/manifold/scaffolding"
-	"github.com/hollis-labs/substrate/folio"
-	"github.com/hollis-labs/substrate/folio/service"
 )
 
 func surfaceCatalog(t *testing.T) fs.FS {

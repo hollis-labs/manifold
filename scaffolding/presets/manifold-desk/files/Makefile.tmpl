@@ -1,4 +1,4 @@
-.PHONY: setup tools runtime-deps generate install-ui generate-check check build dev typecheck lint ui-verify ui-sync ui-status vet test go-build serve
+.PHONY: setup tools app-deps runtime-deps generate install-ui generate-check check build dev typecheck lint ui-verify ui-sync ui-status vet test go-build serve
 
 # Invoke the tool from the APP root, keeping its own dependency graph separate.
 MANIFOLD ?= GOWORK=off go tool -modfile=tools/go.mod manifold
@@ -11,21 +11,26 @@ setup: tools runtime-deps
 	npm install
 	$(MAKE) install-ui
 	go mod tidy
+	$(MAKE) app-deps
 
 tools:
 	cd tools && GOWORK=off go mod tidy
 
 # Before generation there is no main.go yet. Populate the selected engine graph
 # explicitly; generation itself must not repair or raise the app's pins.
-runtime-deps:
-	GOWORK=off go mod download all
+runtime-deps: app-deps
 	GOWORK=off go get github.com/hollis-labs/surface/app@v{{ .inputs.surface_version }} github.com/hollis-labs/surface/cmd/surface@v{{ .inputs.surface_version }}
 	GOWORK=off go get github.com/hollis-labs/substrate/cmd/substrate@v0.1.1-0.20261201061028-6f985c952f12
 
-generate:
+# Tool downloads do not populate the app's selected collection sources. Bootstrap
+# the exact committed app graph before invoking the readonly generator, including in CI.
+app-deps:
+	GOWORK=off go mod download all
+
+generate: app-deps
 	$(MANIFOLD) generate -f $(MANIFOLD_YAML)
 
-install-ui:
+install-ui: app-deps
 	$(MANIFOLD) generate -f $(MANIFOLD_YAML) --install-ui
 	npx surface-ui add $(UI_ITEMS)
 
