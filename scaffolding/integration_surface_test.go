@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hollis-labs/substrate/folio"
-	"github.com/hollis-labs/substrate/folio/service"
+	"github.com/hollis-labs/manifold/folio"
+	"github.com/hollis-labs/manifold/folio/service"
 )
 
 func renderSurface(t *testing.T, preset string, inputs map[string]any) string {

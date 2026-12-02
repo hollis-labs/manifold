@@ -3,7 +3,7 @@ module github.com/hollis-labs/manifold/scaffolding
 go 1.26.11
 
 require (
-	github.com/hollis-labs/substrate/folio v0.0.0-20261201061028-6f985c952f12
+	github.com/hollis-labs/manifold/folio v0.1.0
 	gopkg.in/yaml.v3 v3.0.1
 )
 

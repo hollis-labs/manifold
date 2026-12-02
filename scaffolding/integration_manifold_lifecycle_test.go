@@ -28,7 +28,7 @@ func driveManifoldApp(t *testing.T, bin string, notes bool) {
 	}
 	env := func(data string) []string {
 		// Deliberately omit inherited provider credentials and home configuration.
-		return []string{"PATH=" + os.Getenv("PATH"), "TMPDIR=" + state,
+		return []string{"PATH=" + os.Getenv("PATH"), "TMPDIR=" + state, "HOME=" + state,
 			"READY_DESK_DATA_DIR=" + data, "SUBSTRATE_CONFIG=" + cfg,
 			"XDG_CONFIG_HOME=" + state, "XDG_STATE_HOME=" + state,
 			"XDG_DATA_HOME=" + state, "XDG_CACHE_HOME=" + state}
@@ -135,6 +135,19 @@ func driveManifoldApp(t *testing.T, bin string, notes bool) {
 	}
 	check := func(base string, restored bool) {
 		t.Helper()
+		// Public release metadata and health/sign-in entry points are intentional;
+		// app data and MCP remain authenticated and scoped, including on loopback.
+		for _, method := range []string{"GET", "HEAD"} {
+			if code, body, _ := request(client, base, method, "/api/version", "", ""); code != 200 {
+				t.Fatalf("public version %s: %d %s", method, code, body)
+			}
+		}
+		if code, body, _ := request(client, base, "GET", "/healthz", "", ""); code != 200 {
+			t.Fatalf("public health: %d %s", code, body)
+		}
+		if code, body, _ := request(client, base, "POST", "/mcp", `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`, ""); code != 401 {
+			t.Fatalf("anonymous MCP: %d %s", code, body)
+		}
 		if code, body, _ := request(client, base, "GET", "/api/desk", "", ""); code != 401 {
 			t.Fatalf("anonymous desk: %d %s", code, body)
 		}

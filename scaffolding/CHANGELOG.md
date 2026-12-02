@@ -1,0 +1,20 @@
+# Changelog
+
+## [0.1.0] - 2026-12-02
+
+- Publish the first independent `github.com/hollis-labs/manifold/scaffolding`
+  release with preserved Surface preset history. Render and test through the
+  published `github.com/hollis-labs/manifold/folio` v0.1.0 API.
+- Preserve the legacy Surface app/desk/layer behavior and compatible 0.28.9 defaults.
+  Offer the separate Manifold-composed desk on Surface 0.29.0 with explicit optional
+  collection v0.1.0 sources, app-owned modules and an isolated published CLI tool graph.
+- Download the exact app graph before generation/checks and in generated CI so
+  tools-only downloads cannot hide missing collection sources in a cold cache.
+  Initial render bootstrap remains explicit; the CLI inspector remains readonly.
+- Document public version/health/sign-in surfaces accurately while retaining
+  authentication and scopes for protected app data and MCP.
+- Exercise published Manifold v0.1.0 without a producer override, cold-cache
+  generation, normal VCS-stamped builds, app-owned extension, owner/scoped access
+  and offline backup/restore. Root factory adoption and final tagged-pack proof
+  follow actual publication; source deprecation/removal and ownership cutover
+  remain separate.

@@ -1,10 +1,13 @@
-# Surface project presets
+# Manifold project presets
 
-This is the preparation candidate for Manifold’s independent Surface preset
-pack, module `github.com/hollis-labs/manifold/scaffolding`. It contains
-`surface-app`, `surface-desk`, the `surface-ui` layer and the new `manifold-desk` preset; `../folio` contains the
-renderer and generic layers. Both destination modules are unreleased. Source
-maintenance remains with Surface and Substrate until verified cutover.
+This is the first `scaffolding/v0.1.0` release of
+`github.com/hollis-labs/manifold/scaffolding`. It contains `surface-app`,
+`surface-desk`, the `surface-ui` layer and the separate `manifold-desk` preset.
+The renderer and generic layers are supplied by the published independent
+`github.com/hollis-labs/manifold/folio` **v0.1.0**, used directly by this module's
+tests. Root factory adoption is a separate cutover. Source maintenance remains with
+Surface and Substrate until verified cutover; publication does not transfer
+seats or Registry ownership. Preset manifest versions are independent of Go module tags.
 
 The three legacy templates and their defaults are preserved from the source.
 They still generate `surface.yaml` against Surface v0.28.9 and its implicit module
@@ -12,12 +15,11 @@ paths. Do not advance that default to an SDK release that removes those paths.
 The separate `manifold-desk` path emits Manifold composition and explicit sources. No new optional
 service, identity provider, credential protocol or deployment dependency is added.
 
-From the Manifold checkout, build Folio locally, then point it at this directory:
+From the Manifold checkout, run the published Folio CLI against this pack checkout:
 
 ```sh
-(cd folio && go build -o ../bin/folio ./cmd/folio)
-bin/folio --preset-pack ./scaffolding preset list
-bin/folio --preset-pack ./scaffolding plan surface-desk ./example --input repo_name=example --non-interactive
+go run github.com/hollis-labs/manifold/folio/cmd/folio@v0.1.0 --preset-pack ./scaffolding preset list
+go run github.com/hollis-labs/manifold/folio/cmd/folio@v0.1.0 --preset-pack ./scaffolding plan surface-desk ./example --input repo_name=example --non-interactive
 ```
 
 Keep the Folio and catalog revisions with build inputs. Packs do not download
@@ -40,7 +42,7 @@ or the network are missing. The tests resolve the pack’s selected published Su
 that its Go and Substrate requirements match the rendered desk app. Manifold’s
 own app can upgrade independently of the pack’s preserved defaults.
 
-## Manifold composition preparation
+## Manifold composition
 
 `manifold-desk` starts with one app-owned module, identity enabled, and `start` as
 home. It has no implicit shared/core module set. `shared_modules=notes` (or other
@@ -59,7 +61,11 @@ second version authority. Its CI action pins are consumers of `manifold pins syn
 
 The isolated CLI graph lives in `tools/go.mod`; the runtime graph contains the
 selected Surface/Substrate engines and optional collection. `make setup` populates
-the engine graph before readonly generation. Vite and typechecking resolve the
+the engine graph before readonly generation. `make app-deps` downloads the exact
+app graph, including selected collection sources; `generate`, `generate-check`,
+`install-ui` and CI run this bootstrap even for a cold checkout. Downloading the
+isolated tool graph alone is insufficient. The CLI inspector remains readonly.
+Vite and typechecking resolve the
 portable `.sources.json` against that app's readonly graph. Commit generated Go/web
 files, lockfiles and installed registry files after setup, as the rendered README
 explains. The README also documents owner setup, scoped API keys and consistent
@@ -72,33 +78,43 @@ scopes (including MCP), then stops, archives and restores identity and app data.
 It requires npm/network and an actual compatible CLI release:
 
 ```sh
-FOLIO_MANIFOLD_ACCEPTANCE=1 FOLIO_MANIFOLD_VERSION="$MANIFOLD_RELEASE" \
+FOLIO_MANIFOLD_ACCEPTANCE=1 FOLIO_MANIFOLD_VERSION=v0.1.0 \
   FOLIO_GO_VERSION="$SUBSTRATE_BOM_GO_FLOOR" \
   go test -run TestManifoldDeskAcceptance -count=1 -v .
 ```
 
-`FOLIO_MANIFOLD_BIN` may explicitly substitute a producer binary for preparation
-experiments. Such a run is **provisional** and does not verify the rendered tool
-pin. No feature-bearing Manifold release is assumed here, and the root `newapp`
-consumer has not switched to these destination modules.
+The release acceptance test rejects `FOLIO_MANIFOLD_BIN`: it invokes the actual
+published CLI from the rendered isolated tools module. A committed disposable app
+fixture keeps normal VCS stamping enabled. The Notes case starts with an empty
+module cache, downloads tools only, verifies the app collection is still absent,
+then runs `make check` and verifies the committed app/pins stay unchanged.
+The lifecycle checks cover the intentionally public GET/HEAD `/api/version` and
+health endpoints as well as protected app-data/MCP access, owner sign-in, scoped
+keys and offline restore. Public metadata is not mistaken for protected app data.
+
+For local independent checks use `go vet ./...`, `go test -race ./...`,
+`golangci-lint run ./...` and `govulncheck ./...` with the root BOM's pinned tool
+versions. From the repository root, `manifold pins check` validates the generated
+Folio mirror and CI consumers before deriving `SUBSTRATE_BOM_GO_FLOOR` from that
+mirror. The pack workflow drives both legacy and modern acceptance with published
+artifacts. Run the public source/history scan before release.
 
 ## Release-dependent cutover
 
-1. Publish `manifold/folio` with the nested `folio/` tag prefix. Switch this pack's
-   test imports and go.mod to that exact destination release. No replacement or
-   workspace is needed; this removes its current source `substrate/folio` dependency.
-2. Publish this pack with the `scaffolding/` tag prefix. Its Go graph has no root
-   Manifold dependency: the feature-bearing CLI is an explicit render input, so
-   publishing this producer does not require inventing a future CLI version.
-3. Integrate the source declarations/generator and root `newapp` destination
-   imports/pins. Handle `manifold-desk` without the legacy Surface-default override
-   or synthetic `surface.yaml`; update generated versions and reproduction commands.
-   Supply the Go floor through the selected Substrate BOM reader. Publish the root
-   Manifold CLI, then pass that actual release as the app's `manifold_version`.
-   A separate preliminary root CLI release is optional, not a dependency cycle.
-4. Refresh the collection tag normally and run acceptance with **no binary
-   override**. Prove a fresh root-CLI-created app using only released artifacts
-   before claiming new-app readiness. Existing apps do not wait for this lane.
+1. Folio v0.1.0 is published, and this pack now imports/requires that exact
+   destination release. There is no source-Folio replacement or workspace.
+2. Review/merge the candidate, run CI and publish `scaffolding/v0.1.0` from the
+   verified main commit. Confirm public proxy/checksum readback from a fresh
+   consumer and rerun the tagged pack with the released Folio/CLI/SDK/collection.
+   Until that readback, these checks prove a candidate pack, not a published pack.
+3. Root `newapp` integration then switches destination imports/pins, handles
+   `manifold-desk` without a legacy Surface-default override or synthetic
+   `surface.yaml`, and updates generated versions and reproduction commands.
+   Root supplies the floor through its selected Substrate BOM reader. The already
+   published Manifold CLI v0.1.0 is the preset's tested explicit tool input;
+   root factory adoption and its subsequent release are separate.
+4. Prove a fresh root-CLI-created app using only released artifacts before
+   claiming the new-app milestone. Existing apps do not wait for this lane.
 5. Keep legacy Surface preset defaults at a compatible release unless explicitly
    deprecated or migrated. Reconcile later source fixes against the recorded
    imported bases. The Substrate Lead must publish a Folio deprecation tag before
