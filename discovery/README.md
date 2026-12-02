@@ -15,6 +15,9 @@ compile/download a tool before invoking its command: prepare the tool explicitly
 already prepared executable/cache when offline operation is required. The inspection itself
 uses offline readonly graph queries with scratch modfiles, preserving app/tool modfiles and
 relative replacements; it does not repair pins, install packages or write generated files.
+Offline metadata queries disable checksum-server contact as well as proxy/VCS/telemetry and automatic
+toolchain downloads. No downloaded dependency is accepted or built in that mode; explicit dependency
+preparation and builds retain their normal checksum verification.
 
 ## Report and provenance
 
