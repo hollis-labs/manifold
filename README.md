@@ -223,3 +223,32 @@ commit with an immutable Go version (`vX.Y.Z`). Push the tag and verify it from 
 fresh tool module before directing other apps to that version. App runtime pins
 remain independent of the CLI's SDK. This publishes a tool; it does not deploy an
 app, switch active seats or complete the separate Folio/preset cutover.
+
+## Folio and Surface preset preparation
+
+`folio/` and `scaffolding/` are independent Go modules imported with history for
+Manifold’s tooling cutover. The renderer and generic presets live in `folio`;
+Surface-specific templates live in `scaffolding`. Folio has its first destination
+release, `folio/v0.1.0`; the preset pack remains a destination candidate.
+The app’s existing `newapp` consumer keeps its published source pins
+until the destination modules can be consumed at real releases. The shared
+module collection is already published; the root creation-path integration remains staged. See [the pack’s cutover steps](scaffolding/README.md#release-dependent-cutover).
+
+From the repository root:
+
+```sh
+go run ./cmd/manifold pins check
+go run ./cmd/manifold pins sync  # repair mirrors from the pinned Substrate BOM
+make folio-check
+make scaffolding-check
+```
+
+`pins` reads `bom/bom.yaml` from the exact Substrate requirement in this root’s
+`go.mod`, through Substrate’s BOM API. It rejects a replaced Substrate requirement.
+The BOM remains the only authored Go-floor/CI pin authority; generated mirrors
+and preset consumers are checked, not a second hand-maintained version list.
+`folio-check` also runs the real pinned Substrate integration harness. The
+Surface pack’s full published-consumer acceptance is
+`cd scaffolding && FOLIO_SURFACE_ACCEPTANCE=all go test -run TestSurfacePresets_Acceptance -count=1 -v .`.
+This preservation check is separate from the release-dependent new-app milestone.
+

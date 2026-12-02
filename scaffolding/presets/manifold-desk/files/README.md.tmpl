@@ -1,0 +1,59 @@
+# {{ .computed.app_title }}
+
+A Manifold desk app with an app-owned `start` module and identity enabled.
+Shared modules are explicit selections in `cmd/{{ .inputs.repo_name }}/manifold.yaml`.
+This preset requires a published Manifold version supporting modules.sources.
+Its go_version render input comes from the selected Substrate BOM, not a preset default.
+
+```sh
+make setup
+# Commit go.sum, tools/go.sum, package-lock.json, ui.lock.json, components and generated wiring.
+make check
+make serve
+```
+
+The CLI graph is isolated in tools/go.mod. Runtime Surface, collection, npm and
+registry pins are exact and must be compatible. `make generate` writes the Go/web
+wiring and portable source declaration. `make install-ui` installs page/selected
+collection requirements plus this app's UI_ITEMS; update UI_ITEMS for app-owned views.
+If a selected registry item reports additional npm dependencies, install its exact
+printed requirements and commit the lock before typechecking/building.
+The plain `surface-app` preset and legacy `surface-desk` are separate paths.
+
+## Owner setup and automation
+
+Use the SAME absolute {{ .computed.env_prefix }}_DATA_DIR and operator config for
+setup commands and serving. The default is .data when using make serve.
+
+```sh
+export {{ .computed.env_prefix }}_DATA_DIR="$PWD/.data"
+./bin/{{ .inputs.repo_name }} identity setup-link --url http://127.0.0.1:{{ .inputs.port }}
+# Open the one-time link and create the owner. Offline alternative: identity setup.
+./bin/{{ .inputs.repo_name }} serve
+```
+
+The local CLI controls local data. Keep its setup token, signing key and API keys
+private. No provider account, Registry service or paid call is needed. HTTP APIs
+remain closed until authenticated, including on loopback. Use identity key create
+with explicit `{{ .inputs.repo_name }}.read` and, only for agents that need actions,
+`{{ .inputs.repo_name }}.use` scopes. The CLI's --out writes the secret to a file;
+never put it in source. Read-only keys cannot invoke MCP POST actions. The owner
+can revoke keys through the existing identity machinery.
+
+## Data and backups
+
+Keep the existing Surface data layout: surface.db, per-module stores under modules/,
+identity-signing.key and local operator keys in the private app data directory.
+For a consistent offline backup, stop this app, archive the complete data directory
+and its operator configuration with private permissions, then restart. Restore into
+a separate directory before testing recovery. Selected modules may store user content
+outside that directory (for example notes.folder); include those configured folders
+in the backup. No scheduler or remote backup provider is enabled by this preset.
+
+## Add an app-owned module
+
+Create modules/<id>/<id>.go importing Surface's public module contract, and optionally
+modules/<id>/web/index.tsx importing the page SDK and installed registry components.
+Add the ID to modules.add, declare any UI_ITEMS, run make install-ui and make check.
+No SDK or collection edit is required. Keep app modules, manifold.yaml and local data
+under app ownership; Folio sync skips them.

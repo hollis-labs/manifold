@@ -1,0 +1,13 @@
+# Inherited history exceptions, not new working-tree allowances.
+# Source: hollis-labs/substrate at 6f985c952f12f8f48bc1302425d0bead577fd659,
+# scan-public.allow.d/folio.allow (owner review 2026-10-15).
+# Non-squashed subtree split removes the folio/ prefix and rewrites commit IDs.
+# The commit-message exception maps source 9e20f3a6f35c to split d328a1e2c1e1.
+# Existing source exceptions are narrowed here to the exact imported historical commit.
+# Current source examples use neutral paths. No future content is exempted.
+agent-box-host .agent-ops/project.yaml@9784dd921e25 Inherited source-owner allowance for a historical example; exact subtree-split provenance only.
+agent-box-host docs/chat-app-consumer-verification.md@a8ec5f2e3f35 Inherited source-owner allowance for a historical example; exact subtree-split provenance only.
+agent-box-host (commit-message)@d328a1e2c1e1 Inherited source-owner allowance for a historical example; exact subtree-split provenance only.
+home-path-linux docs/screenshots/registry-0.4.0/gate.json@a8ec5f2e3f35 Inherited source-owner allowance for a historical example; exact subtree-split provenance only.
+home-path-linux internal/compose/graph.go@1812a9f9121e Inherited source-owner allowance for a historical example; exact subtree-split provenance only.
+home-path-macos internal/manifest/manifest_test.go@d0283250f1de Inherited source-owner allowance for a historical example; exact subtree-split provenance only.

@@ -1,0 +1,41 @@
+# Tool versions follow the pinned Substrate BOM through `manifold pins sync`.
+name: Surface presets
+
+on:
+  push:
+    branches: [main]
+    paths: ["scaffolding/**", "folio/**", "go.mod", ".github/workflows/scaffolding-checks.yml"]
+  pull_request:
+    paths: ["scaffolding/**", "folio/**", "go.mod", ".github/workflows/scaffolding-checks.yml"]
+
+permissions:
+  contents: read
+
+env:
+  GOWORK: "off"
+
+defaults:
+  run:
+    working-directory: scaffolding
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: scaffolding/go.mod
+          cache-dependency-path: scaffolding/go.sum
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: go vet ./...
+      - run: go test -race ./...
+      # This proves the preserved Surface preset path, not the unreleased
+      # feature-bearing published Manifold CLI cutover. Keep that distinction in release evidence.
+      - name: Published Surface consumer acceptance
+        env:
+          FOLIO_SURFACE_ACCEPTANCE: all
+          FOLIO_REQUIRE_TOOLS: "1"
+        run: go test -run TestSurfacePresets_Acceptance -count=1 -v .
