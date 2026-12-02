@@ -14,7 +14,9 @@ make serve
 
 The CLI graph is isolated in tools/go.mod. Runtime Surface, collection, npm and
 registry pins are exact and must be compatible. `make generate` writes the Go/web
-wiring and portable source declaration. `make install-ui` installs page/selected
+wiring and portable source declaration. It first runs `make app-deps` to download
+the exact app graph, including collection sources, even in a cold CI checkout;
+downloading tools/go.mod alone is insufficient. The generator itself stays readonly. `make install-ui` installs page/selected
 collection requirements plus this app's UI_ITEMS; update UI_ITEMS for app-owned views.
 If a selected registry item reports additional npm dependencies, install its exact
 printed requirements and commit the lock before typechecking/building.
@@ -33,8 +35,11 @@ export {{ .computed.env_prefix }}_DATA_DIR="$PWD/.data"
 ```
 
 The local CLI controls local data. Keep its setup token, signing key and API keys
-private. No provider account, Registry service or paid call is needed. HTTP APIs
-remain closed until authenticated, including on loopback. Use identity key create
+private. No provider account, Registry service or paid call is needed. Protected
+app-data APIs and MCP require authentication and the appropriate scopes, including
+on loopback. Surface intentionally exposes GET/HEAD /api/version, health checks,
+the page/assets and sign-in/bootstrap entry points; their existing setup/auth
+checks still apply. Use identity key create
 with explicit `{{ .inputs.repo_name }}.read` and, only for agents that need actions,
 `{{ .inputs.repo_name }}.use` scopes. The CLI's --out writes the secret to a file;
 never put it in source. Read-only keys cannot invoke MCP POST actions. The owner

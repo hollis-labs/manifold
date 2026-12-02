@@ -27,6 +27,8 @@ jobs:
 {{- if eq .inputs.kind "desk" }}
       - name: download isolated CLI dependencies
         run: cd tools && GOWORK=off go mod download
+      - name: download app dependencies (including selected collection sources)
+        run: make app-deps
       # cmd/{{ .inputs.repo_name }} and web/src/generated are written from cmd/{{ .inputs.repo_name }}/manifold.yaml.
       - name: generated files are current
         run: make generate-check
