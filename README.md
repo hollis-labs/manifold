@@ -1,19 +1,19 @@
 # Manifold
 
-The Manifold App Manager: a Surface desk app that finds every Manifold app (any repository with a
-`surface.yaml`) and shows its modules, its pins and how far it has drifted from the current Surface
+The Manifold App Manager: a Surface desk app that finds apps by `manifold.yaml` (preferred) or
+legacy `surface.yaml`, and shows their modules, pins and drift from the current Surface
 release, with CI, open pull requests and what its running instances report.
 
-Work in progress. The first slice, "Apps and drift", is read-only.
+The Apps and drift inventory is read-only.
 
-A Surface desk app on Surface v0.27.3: a Go server (`github.com/hollis-labs/surface`) and its page
+A Surface desk app on Surface v0.29.0: a Go server (`github.com/hollis-labs/surface`) and its page
 (`@hollis-labs/surface-page`), with one module of its own, `manifold`. It was scaffolded with Folio's
 `surface-desk` preset (`.folio.yaml`) and is wired from `cmd/manifold/manifold.yaml`.
 
 ## What it shows
 
 - **Apps** (`manifold`): every repository in hollis-labs, hollis-skunkworks and hollis-projects with a
-  `surface.yaml`. For each: its Surface pins (the Go module, every `@hollis-labs/surface-*` package and the
+  `manifold.yaml`, or a legacy `surface.yaml`. For each: its Surface pins (the Go module, every `@hollis-labs/surface-*` package and the
   `ui.lock.json` ref), its Substrate pin, its drift from the current Surface release (`current`, `behind`
   by so many minors, patches and releases, `incoherent` when the pins disagree, `unknown`), CI on the
   default branch, open pull requests and what its running instances report. hollis-labs/surface's own
@@ -26,17 +26,18 @@ A Surface desk app on Surface v0.27.3: a Go server (`github.com/hollis-labs/surf
 - **Shape** (a column of Apps, and the findings in App): each app's conformance, `manifold check` run on the
   files read over the GitHub API: `ok`, `warn` or `error`, with every finding's check id and message.
   `generated.current` is not run there (it needs a clone and the Go toolchain); the app's CI runs it.
+  Source-dependent metadata is reported as unknown when a checkout is unavailable.
 - **Unmanaged** (under Apps): repositories that look like Manifold apps but have no manifest, each with why.
   The signs are Surface's: Surface in go.mod and a main package importing `github.com/hollis-labs/surface/app`;
   a `.folio.yaml` from a `surface-*` or `manifold-*` preset; a package.json depending on
   `@hollis-labs/surface-page`. A `fleet-deploy/v1` deploy.yaml is listed as supporting evidence after a sign,
   never alone: ordinary services deploy the same way. Running Cerberus apps with no manifest are listed too.
-- **CLI**: `manifold apps [--json]`, `manifold drift [--json]`, `manifold generate [-f path]` and
+- **CLI**: `manifold apps [--json]`, `manifold drift [--json]`, `manifold generate [-f path] [--install-ui]` and
   `manifold check [-f path] [--json] [--no-generate]`.
 - **Apps are found by their manifest**: `manifold.yaml` (preferred), or `surface.yaml` for an app that has
   not moved yet. Each app records which one it was found by (`manifest`).
 
-It only reads. The current line comes from the Go proxy and npm. Results are kept in memory for five
+The inventory only reads. The current line comes from the Go proxy and npm. Results are kept in memory for five
 minutes; Refresh reads everything again.
 
 ### GitHub tokens
@@ -90,14 +91,14 @@ else `cmd/*/surface.yaml`, or `-f`). It exits 1 when a check finds an error; war
 | `manifest.valid` | it does not parse strictly, or its module set does not expand | |
 | `modules.reasons` | `core: none` or a `remove:` entry without a reason | |
 | `auth.reason` | `auth: off` without a reason | |
-| `modules.resolve` | a module is neither the app's `modules/<id>` nor one of Surface's | |
-| `views.known` | | a module's views cannot be read (its manifest is not literals) |
-| `views.exist` | home, a menu item or pin, or a dev_only view is no view of the app | the same, when some module's views are unknown |
+| `modules.resolve` | a module cannot be resolved from the app or its selected shared sources, or an on-disk selected source cannot be read | a selected source cannot be inspected without a checkout |
+| `views.known` | | selected module or SDK core views cannot be read, including unsupported computed metadata |
+| `views.exist` | home, a menu item or pin, or a dev_only view is no view of the app | the same, when selected module or SDK core views are unknown |
 | `web.entry` | an app module with views has no `modules/<id>/web/index.tsx` | it names its page with `web:` |
 | `generated.current` | generating again (into a scratch copy) changes a committed file | the files come from surface.yaml, not manifold.yaml |
 | `pins.exact` | an npm range, or the Go module, the npm packages and the ui.lock.json ref on different versions | every pin is a pre-release; go.mod replaces Surface |
 | `deploy.stores` | a deploy.yaml target does not back up, in a `sqlite_backup` preflight, Surface's `surface.db`, the embedded agent's `chat.db` and `agents/<app>/nanite.db` (expected always: the repository cannot show whether a model is configured, and fleet-install skips a missing file), or a module store (`modules/<id>/<id>.db`) | |
-| `kinds.core` | | a core module declares no item kind (`Manifest.Kinds`, not released yet) |
+| `kinds.core` | | a core module declares no item kind (`Manifest.Kinds`) |
 
 Views and stores come from the checked app's selected source: the collection catalog identifies
 packages, and their Go manifests provide the metadata. Older apps resolve their own SDK module
@@ -112,12 +113,13 @@ The library is `inventory/` (`github.com/hollis-labs/manifold/inventory`), impor
 Needs Node 24 and Go (the version in `go.mod`).
 
 ```sh
-make setup    # npm install, then the components from the registry at v0.27.3, then go mod tidy
-make check    # generate-check, ui-verify, lint, typecheck, build, go vet, go test -race, go build, scan
+make setup    # npm install, download Go dependencies, generate and install the selected registry closure
+make check    # generate-check, pins-check, ui-verify, lint, typecheck, build, go vet, go test -race, go build, scan
 ```
 
-Commit what `make setup` wrote: `package-lock.json`, `ui.lock.json` and `src/components/`, `go.sum`. CI runs
-`npm ci` and `npx surface-ui verify`, so it needs them.
+Review and commit setup changes to `package-lock.json`, `ui.lock.json`, `src/components/`, `go.sum` and
+the generated files under `cmd/manifold` and `web/src/generated`. CI installs the lockfile, checks
+generation and verifies the installed registry copies.
 
 ## Run
 
@@ -131,7 +133,7 @@ The agent panel says what it needs when no model is configured; `docs/agent.md` 
 ## Fleet build and deploy
 
 - **`.github/workflows/build.yml`** builds `manifold` with the page embedded, using Substrate's
-  `go-app-build` at the same pinned commit as Basalisk. It runs on the build runner, on a push to `main` or
+  `go-app-build` at the workflow's pinned ref. It runs on the build runner, on a push to `main` or
   by hand, and never on a pull request: this repository is public.
   - The page is built to the absolute path `$PWD/cmd/manifold/webui/dist` (`SURFACE_OUT`), where the binary
     embeds it.
@@ -140,7 +142,8 @@ The agent panel says what it needs when no model is configured; `docs/agent.md` 
   - installs under `~/.local/share/fleet/releases/manifold`, linked as `~/.local/bin/manifold`;
   - restarts through the Cerberus resource `manifold`;
   - checks `http://127.0.0.1:8196/healthz`.
-  - There's no preflight: the module keeps no data.
+  - backs up Surface's core and embedded-agent databases, plus the identity signing and operator keys,
+    before installation; missing files are skipped. The module's inventory JSON is a rebuildable cache.
 - **Deploy:** `fleet-install deploy manifold --run <build run id> --repo hollis-labs/manifold --target linux-manifold`.
 - **Check the page itself**, not only `/healthz`: a binary built without its page still answers health checks.
 
@@ -150,7 +153,7 @@ The agent panel says what it needs when no model is configured; `docs/agent.md` 
 |---|---|
 | `cmd/manifold/manifold.yaml` | The single app composition authority (`core: none`, own `manifold` module, identity auth and home). Make and CI use the checkout's CLI to generate Go, web and the portable source declaration |
 | `scripts/module-sources.ts` | Resolves the generated declaration against the app's readonly Go graph for the released Surface Vite API and normal TypeScript checking |
-| `cmd/manifold/cli.go`, `generate.go` | `manifold apps`, `manifold drift` and `manifold generate` |
+| `cmd/manifold/cli.go`, `generate.go`, `check.go` | `manifold apps`, `manifold drift`, `manifold generate` and `manifold check` |
 | `manifest/` | The app manifest `manifold.yaml`: its strict parser, `manifold.schema.json` for editors, the module set's expansion against the core set, module source resolution, and the call to Surface's generator |
 | `modules/core.yaml` | Manifold's core module set, in start order |
 | `modules/manifold/` | The module: Go (manifest, routes, tools) and its views in `web/` |
@@ -168,7 +171,7 @@ editors (`# yaml-language-server: $schema=...`).
 app: studio
 title: Studio
 addr: 127.0.0.1:8191
-auth: identity            # or off, with reason: (not set means off until accounts become the default)
+auth: identity            # or explicit off with reason:; omitted auth currently defaults to off
 home: assets              # the view opened on an empty desk
 modules:
   core: default           # Manifold's core set (modules/core.yaml), or none with reason:
