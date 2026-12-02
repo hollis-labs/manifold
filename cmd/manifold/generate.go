@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 
 	"github.com/hollis-labs/manifold/manifest"
 )
@@ -16,6 +17,7 @@ import (
 func runGenerate(ctx context.Context, args []string, stdout, stderr io.Writer, opts manifest.Options) int {
 	fs := flag.NewFlagSet("manifold generate", flag.ContinueOnError)
 	fs.SetOutput(stderr)
+	installUI := fs.Bool("install-ui", false, "install selected module and app page registry requirements after generation")
 	file := fs.String("f", "", "the app's manifold.yaml (default: cmd/*/manifold.yaml, else cmd/*/surface.yaml)")
 	fs.Usage = func() {
 		fmt.Fprintln(stderr, "usage: manifold generate [-f cmd/<app>/manifold.yaml]")
@@ -55,6 +57,19 @@ func runGenerate(ctx context.Context, args []string, stdout, stderr io.Writer, o
 	if err != nil {
 		fmt.Fprintln(stderr, "manifold generate:", err)
 		return 1
+	}
+	if *installUI {
+		items, err := r.Sources.RequiredRegistryItems(r.Root)
+		if err == nil && len(items) > 0 {
+			args := append([]string{"--no-install", "surface-ui", "add"}, items...)
+			cmd := exec.CommandContext(ctx, "npx", args...)
+			cmd.Dir, cmd.Stdout, cmd.Stderr = r.Root, stdout, stderr
+			err = cmd.Run()
+		}
+		if err != nil {
+			fmt.Fprintln(stderr, "manifold generate: install UI:", err)
+			return 1
+		}
 	}
 	ids := make([]string, len(r.App.Modules))
 	for i, m := range r.App.Modules {

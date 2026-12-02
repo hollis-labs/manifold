@@ -28,7 +28,7 @@ func TestGenerateCommand(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	opts := manifest.Options{SkipSubstrate: true}
+	opts := manifest.Options{Engine: manifest.LinkedEngine, SkipSubstrate: true}
 	t.Chdir(root)
 
 	// No -f: cmd/*/manifold.yaml is preferred over the surface.yaml beside it.

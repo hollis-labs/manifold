@@ -17,7 +17,7 @@ import (
 	"github.com/hollis-labs/manifold/inventory"
 )
 
-// The catalog: what can go into an app (Surface modules, presets, version lines).
+// The catalog: what can go into an app (shared collection modules, presets, version lines).
 
 // CatalogChanged is published when a catalog build starts and when it ends.
 const CatalogChanged = "manifold.catalog"

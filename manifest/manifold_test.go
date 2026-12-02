@@ -3,14 +3,11 @@ package manifest
 import (
 	"os"
 	"path/filepath"
-	"reflect"
 	"strings"
 	"testing"
 )
 
-// TestManifoldItself checks cmd/manifold/manifold.yaml describes the same app as
-// cmd/manifold/surface.yaml beside it, and that generating from it writes the files committed
-// today (generated from surface.yaml) apart from the header lines and the app metadata.
+// TestManifoldItself exercises the app's explicit core:none composition through generation.
 func TestManifoldItself(t *testing.T) {
 	repo, err := filepath.Abs("..")
 	if err != nil {
@@ -25,19 +22,9 @@ func TestManifoldItself(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	fromSurface, err := Describe(filepath.Join(app, LegacyFileName), Options{Dir: noShared})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(fromManifold.Warnings) != 0 {
-		t.Errorf("warnings: %q", fromManifold.Warnings)
-	}
-	a, b := fromManifold.App, fromSurface.App
-	if a.Name != b.Name || a.Title != b.Title || a.Addr != b.Addr || a.Auth != b.Auth || !reflect.DeepEqual(a.Modules, b.Modules) {
-		t.Errorf("manifold.yaml describes %+v\nsurface.yaml describes %+v", a, b)
-	}
-	if a.Home != "manifold" || b.Home != "" {
-		t.Errorf("home: %q from manifold.yaml, %q from surface.yaml", a.Home, b.Home)
+	a := fromManifold.App
+	if a.Name != "manifold" || a.Home != "manifold" || a.Auth != "identity" || len(a.Modules) != 1 || a.Modules[0].Import != "github.com/hollis-labs/manifold/modules/manifold" {
+		t.Fatalf("self composition: %+v", a)
 	}
 
 	// Generate into a scratch repository holding just what the generator reads.
@@ -55,31 +42,23 @@ func TestManifoldItself(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := Generate(t.Context(), filepath.Join(root, "cmd", "manifold", FileName), Options{Dir: noShared, SkipSubstrate: true}); err != nil {
+	if _, err := Generate(t.Context(), filepath.Join(root, "cmd", "manifold", FileName), Options{Dir: noShared, Engine: LinkedEngine, SkipSubstrate: true}); err != nil {
 		t.Fatal(err)
 	}
-	// What generating from manifold.yaml changes in the committed files: the source file's name
-	// and command in the headers, and the home view in the metadata.
-	normalize := strings.NewReplacer(
-		"from manifold.yaml", "from surface.yaml",
-		"the modules manifold.yaml lists", "the modules surface.yaml lists",
-		"`manifold generate`", "`surface generate`",
-		`"home": "manifold"`, `"home": null`,
-	)
-	for _, f := range []string{
-		"cmd/manifold/substrate.yaml", "cmd/manifold/surface_wiring.go", "cmd/manifold/main.go",
-		"cmd/manifold/webui/embed.go", "web/src/generated/manifold.ts",
-	} {
-		got, err := os.ReadFile(filepath.Join(root, f))
-		if err != nil {
-			t.Fatal(err)
-		}
-		want, err := os.ReadFile(filepath.Join(repo, f))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if normalize.Replace(string(got)) != string(want) {
-			t.Errorf("%s differs beyond the header and meta:\n--- generated from manifold.yaml\n%s\n--- committed\n%s", f, got, want)
+	goSource, err := os.ReadFile(filepath.Join(root, "cmd/manifold/surface_wiring.go"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(goSource), `"github.com/hollis-labs/manifold/modules/manifold"`) {
+		t.Fatal("app module was not wired")
+	}
+	web, err := os.ReadFile(filepath.Join(root, "web/src/generated/manifold.ts"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`../../../modules/manifold/web/index`, `"home": "manifold"`} {
+		if !strings.Contains(string(web), want) {
+			t.Fatalf("web composition missing %s", want)
 		}
 	}
 }

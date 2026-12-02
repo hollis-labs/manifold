@@ -8,3 +8,5 @@ cmd/manifold/webui/dist/*
 *.log
 src/generated/
 .data/
+
+.manifold.tsconfig.json

@@ -8,7 +8,7 @@ Work in progress. The first slice, "Apps and drift", is read-only.
 
 A Surface desk app on Surface v0.27.3: a Go server (`github.com/hollis-labs/surface`) and its page
 (`@hollis-labs/surface-page`), with one module of its own, `manifold`. It was scaffolded with Folio's
-`surface-desk` preset (`.folio.yaml`) and is wired from `cmd/manifold/surface.yaml`.
+`surface-desk` preset (`.folio.yaml`) and is wired from `cmd/manifold/manifold.yaml`.
 
 ## What it shows
 
@@ -99,13 +99,10 @@ else `cmd/*/surface.yaml`, or `-f`). It exits 1 when a check finds an error; war
 | `deploy.stores` | a deploy.yaml target does not back up, in a `sqlite_backup` preflight, Surface's `surface.db`, the embedded agent's `chat.db` and `agents/<app>/nanite.db` (expected always: the repository cannot show whether a model is configured, and fleet-install skips a missing file), or a module store (`modules/<id>/<id>.db`) | |
 | `kinds.core` | | a core module declares no item kind (`Manifest.Kinds`, not released yet) |
 
-Views and stores come from module manifests: Surface's from the catalog (`catalog/surface_modules.json`), the
-app's own read from their Go source; a module whose manifest is not literals has unknown views, and a store
-when it has `migrations/*.sql`.
-
-Known limit: Surface's modules are described as they are at the Surface version Manifold pins (the
-catalog), not at the version each app pins. An app on an older Surface whose module has since gained or
-lost a view or a store is checked against the newer description.
+Views and stores come from the checked app's selected source: the collection catalog identifies
+packages, and their Go manifests provide the metadata. Older apps resolve their own SDK module
+tree. The CLI's embedded collection snapshot is for browsing, never conformance authority.
+Unavailable source checkouts and unsupported computed metadata are reported as unknown.
 
 The library is `inventory/` (`github.com/hollis-labs/manifold/inventory`), importable on its own.
 `MANIFOLD_LIVE=1 go test ./inventory -run Live` (`make live`) runs it against GitHub for real.
@@ -151,8 +148,8 @@ The agent panel says what it needs when no model is configured; `docs/agent.md` 
 
 | Path | What |
 |---|---|
-| `cmd/manifold/surface.yaml` | The app: its id, title, address and modules. Everything else in `cmd/manifold` is generated from it (`make generate`), and so is `web/src/generated/manifold.ts`, the page's module list |
-| `cmd/manifold/manifold.yaml` | The same app as Manifold's app manifest (`core: none`, with its reason, plus `manifold`; home `manifold`). `manifold generate` reads it; until the switch, `make generate` and CI still generate from `surface.yaml` |
+| `cmd/manifold/manifold.yaml` | The single app composition authority (`core: none`, own `manifold` module, identity auth and home). Make and CI use the checkout's CLI to generate Go, web and the portable source declaration |
+| `scripts/module-sources.ts` | Resolves the generated declaration against the app's readonly Go graph for the released Surface Vite API and normal TypeScript checking |
 | `cmd/manifold/cli.go`, `generate.go` | `manifold apps`, `manifold drift` and `manifold generate` |
 | `manifest/` | The app manifest `manifold.yaml`: its strict parser, `manifold.schema.json` for editors, the module set's expansion against the core set, module source resolution, and the call to Surface's generator |
 | `modules/core.yaml` | Manifold's core module set, in start order |
@@ -191,11 +188,12 @@ log: {level: info}
   reason are errors. A core module marked `available: false` in `core.yaml` (capture, for now) is skipped
   with a warning.
 - **Where a module comes from:** the app's own `modules/<id>` first, then the shared module trees in
-  `manifest.SharedModules` (Surface's modules today). An `import` or `web` in `add` wins.
+  the app-selected collection (legacy pre-v0.29 apps retain their SDK tree). An explicit
+  `sources`, `import` or `web` declaration wins.
 - **surface.yaml** is still read, with a deprecation warning: its modules become `core: none` plus `add`.
 
-`surface generate` resolves the views of this repository's own modules and of Surface's, which is why
-the module lives here for now rather than in a repository of its own.
+`manifold generate` resolves both app-owned modules and published collection modules.
+Go, generated web, Vite and registry installation share its portable source declaration.
 
 ## How the interface is built
 
@@ -203,14 +201,34 @@ Read `AGENTS.md`. In short: views are made from the installed `@surface` compone
 registry and synced here, and `npx surface-ui verify` and lint enforce it. The full guide is `docs/gui.md` in
 github.com/hollis-labs/surface.
 
+### Published module sources
+
+Manifold uses Surface v0.29.0 and the published `manifold-modules` v0.1.0 collection.
+Its own composition remains one app-owned module. The collection's generated catalog
+drives reusable-module discovery and catalog enrichment, without a live Registry service.
+See [app-selected sources and tools](manifest/README.md) for external app adoption, independent
+tool/runtime pins, and the production web configuration. Existing legacy app manifests remain readable.
+Platform pins are checked against the app-selected Substrate BOM with `make pins-check`;
+there is no second platform pin list in this repository.
+
+## Releasing the CLI
+
+Run `make check`, the supported SDK compatibility and published-collection integration
+proofs, and `govulncheck ./...` on the exact clean commit. Reconcile the changelog
+and acted-on instructions, merge the reviewed change, and tag the verified main
+commit with an immutable Go version (`vX.Y.Z`). Push the tag and verify it from a
+fresh tool module before directing other apps to that version. App runtime pins
+remain independent of the CLI's SDK. This publishes a tool; it does not deploy an
+app, switch active seats or complete the separate Folio/preset cutover.
+
 ## Folio and Surface preset preparation
 
 `folio/` and `scaffolding/` are independent Go modules imported with history for
 Manifold’s tooling cutover. The renderer and generic presets live in `folio`;
 Surface-specific templates live in `scaffolding`. Both are unreleased destination
 candidates. The app’s existing `newapp` consumer keeps its published source pins
-until the destination modules and shared module collection can be consumed at
-real releases. See [the pack’s cutover steps](scaffolding/README.md#release-dependent-cutover).
+until the destination modules can be consumed at real releases. The shared
+module collection is already published; the root creation-path integration remains staged. See [the pack’s cutover steps](scaffolding/README.md#release-dependent-cutover).
 
 From the repository root:
 
@@ -229,3 +247,4 @@ and preset consumers are checked, not a second hand-maintained version list.
 Surface pack’s full published-consumer acceptance is
 `cd scaffolding && FOLIO_SURFACE_ACCEPTANCE=all go test -run TestSurfacePresets_Acceptance -count=1 -v .`.
 This preservation check is separate from the release-dependent new-app milestone.
+

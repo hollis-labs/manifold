@@ -2,10 +2,11 @@ module github.com/hollis-labs/manifold
 
 go 1.26.11
 
-require github.com/hollis-labs/surface v0.28.5
+require github.com/hollis-labs/surface v0.29.0
 
 require (
-	github.com/hollis-labs/substrate v0.1.1-0.20261130200758-147f32dc0b5f
+	github.com/hollis-labs/manifold-modules v0.1.0
+	github.com/hollis-labs/substrate v0.1.1-0.20261201061028-6f985c952f12
 	github.com/hollis-labs/substrate/folio v0.0.0-20261129211305-786189ce2e4c
 	github.com/hollis-labs/surface/scaffolding v0.0.0-20261201144731-8246b94db04c
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.2
@@ -19,6 +20,8 @@ require (
 	github.com/buger/jsonparser v1.1.2 // indirect
 	github.com/cenkalti/backoff/v5 v5.0.3 // indirect
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
+	github.com/coder/websocket v1.8.15 // indirect
+	github.com/creack/pty v1.1.24 // indirect
 	github.com/cyberphone/json-canonicalization v0.0.0-20261011152517-32a48195b9b2 // indirect
 	github.com/danieljoos/wincred v1.2.3 // indirect
 	github.com/dustin/go-humanize v1.1.0 // indirect
@@ -36,7 +39,7 @@ require (
 	github.com/grpc-ecosystem/grpc-gateway/v2 v2.30.0 // indirect
 	github.com/hollis-labs/go-materialize v0.0.0-20260918203624-4190b433a343 // indirect
 	github.com/hollis-labs/libs/agent/agentdir v0.6.0 // indirect
-	github.com/hollis-labs/libs/agent/chat v0.2.0 // indirect
+	github.com/hollis-labs/libs/agent/chat v0.4.0 // indirect
 	github.com/hollis-labs/libs/agent/core v0.5.0 // indirect
 	github.com/hollis-labs/libs/agent/desk v0.1.0 // indirect
 	github.com/hollis-labs/libs/agent/steer v0.2.0 // indirect
@@ -54,7 +57,7 @@ require (
 	github.com/hollis-labs/libs/security/redact v0.2.0 // indirect
 	github.com/hollis-labs/libs/security/secrets v0.1.0 // indirect
 	github.com/hollis-labs/libs/ui/ui-go v0.5.0 // indirect
-	github.com/hollis-labs/nanite v0.20.0 // indirect
+	github.com/hollis-labs/nanite v0.21.0 // indirect
 	github.com/inconshreveable/mousetrap v1.1.0 // indirect
 	github.com/invopop/jsonschema v0.14.0 // indirect
 	github.com/jackc/pgpassfile v1.0.0 // indirect
@@ -77,6 +80,7 @@ require (
 	github.com/spf13/cobra v1.10.2 // indirect
 	github.com/spf13/pflag v1.0.9 // indirect
 	github.com/standard-webhooks/standard-webhooks/libraries v0.0.1 // indirect
+	github.com/tdewolff/parse/v2 v2.25.0 // indirect
 	github.com/tidwall/gjson v1.19.0 // indirect
 	github.com/tidwall/match v1.1.1 // indirect
 	github.com/tidwall/pretty v1.2.1 // indirect
@@ -118,6 +122,7 @@ require (
 	modernc.org/mathutil v1.7.1 // indirect
 	modernc.org/memory v1.12.1 // indirect
 	modernc.org/sqlite v1.60.1 // indirect
+	mvdan.cc/sh/v3 v3.14.1 // indirect
 	rsc.io/qr v0.2.0 // indirect
 )
 

@@ -18,6 +18,8 @@ const Command = "manifold generate"
 
 // Options are how Generate runs.
 type Options struct {
+	// Engine defaults to AppEngine, which uses the app-selected SDK.
+	Engine Engine
 	// Core is the core set (nil = DefaultCore()).
 	Core *CoreSet
 	// Dir finds a shared module tree on disk (nil = GoListDir).
@@ -33,7 +35,9 @@ type Result struct {
 	// File is the manifest read; Root is the repository root (where go.mod is).
 	File, Root string
 	// App is the app as Surface's generator took it.
-	App gen.App
+	App       gen.App
+	Sources   SourceDeclaration
+	moduleDir GoModuleDir
 	// Warnings are what the developer should know: a deprecated surface.yaml, core modules
 	// skipped because they do not exist yet.
 	Warnings []string
@@ -63,11 +67,27 @@ func Describe(file string, opts Options) (*Result, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", file, err)
 	}
-	mods, err := Resolve(refs, Sources(root, modPath, opts.Dir))
+	if opts.Dir == nil {
+		opts.Dir = CachedGoListDir()
+	}
+	trees := m.Modules.Sources
+	if trees == nil {
+		defaults := DefaultSources(root)
+		// Old SDKs retain their existing output format and native web source support.
+		if len(defaults) > 0 && defaults[0].Catalog != "" {
+			trees = defaults
+		}
+	}
+	sources := SourcesFrom(root, modPath, opts.Dir, trees)
+	mods, err := Resolve(refs, sources)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", file, err)
 	}
-	return &Result{File: file, Root: root, App: m.GenApp(mods), Warnings: warnings}, nil
+	decl, err := declaration(trees, mods, sources)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", file, err)
+	}
+	return &Result{File: file, Root: root, App: m.GenApp(decl.GenModules()), Sources: decl, moduleDir: opts.Dir, Warnings: warnings}, nil
 }
 
 // Generate writes the app's generated files from the manifest in file through Surface's
@@ -78,12 +98,19 @@ func Generate(ctx context.Context, file string, opts Options) (*Result, error) {
 	if err != nil {
 		return nil, err
 	}
-	err = gen.Generate(ctx, r.Root, filepath.Dir(r.File), r.App, gen.Options{
+	engine := opts.Engine
+	if engine == nil {
+		engine = AppEngine
+	}
+	err = engine(ctx, r, gen.Options{
 		Source: filepath.Base(r.File), Command: Command,
 		SkipSubstrate: opts.SkipSubstrate, Stdout: opts.Stdout, Stderr: opts.Stderr,
 	})
 	if err != nil {
 		return r, fmt.Errorf("%s: %w", r.File, err)
+	}
+	if err := r.WriteSources(); err != nil {
+		return r, err
 	}
 	return r, nil
 }

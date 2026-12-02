@@ -137,7 +137,7 @@ function ModulesTable({
   onSelect: (id: string) => void
 }) {
   return (
-    <Table aria-label="Surface modules">
+    <Table aria-label="Shared modules">
       <TableHeader>
         <TableRow>
           <TableHead>Module</TableHead>
@@ -341,7 +341,7 @@ export function CatalogView({ win, desk, api }: ViewProps) {
         {catalog && (
           <MetaLine
             items={[
-              `${catalog.surface_modules.length} Surface modules`,
+              `${catalog.surface_modules.length} Shared modules`,
               `${catalog.presets.length} presets`,
               ...freshness(catalog.generated_at, state, kept),
             ]}
@@ -378,7 +378,7 @@ export function CatalogView({ win, desk, api }: ViewProps) {
             </Section>
             <RefreshProblem error={error} state={state} />
 
-            <Section title={`Surface modules (${catalog.surface_modules.length})`}>
+            <Section title={`Shared modules (${catalog.surface_modules.length})`}>
               <InputGroup className="@3xl:max-w-80">
                 <InputGroupAddon>
                   <Icon name="search" size={14} />

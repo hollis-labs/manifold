@@ -1,33 +1,23 @@
-.PHONY: setup check build dev typecheck lint ui-verify ui-sync ui-status serve vet test go-build generate generate-check scan live
+.PHONY: setup check build dev typecheck lint ui-verify ui-sync ui-status serve vet test go-build generate generate-check scan live pins-check
 .PHONY: folio-check scaffolding-check
 
-# The registry items this app installs. surface-ui adds what each depends on and records every file's
-# hash in ui.lock.json. To use another component: `npx surface-ui add <name>`, then commit what it wrote.
-# A desk app installs what @hollis-labs/surface-page draws with, and the rest of the registry, because
-# the Components window (the gallery) draws every item. This list is the registry at v0.27.3.
-UI_ITEMS := --for @hollis-labs/surface-page theme avatar breadcrumb card-frame checkbox collapsible \
-	context-menu field input-group popover progress resizable scroll-area separator sheet skeleton \
-	table tabs text text-editor textarea toggle toggle-group tooltip meta-line
-
-# Once, after `folio new`: install the packages and the components, then commit everything it wrote
-# (package-lock.json, ui.lock.json, src/components/, go.sum).
+# Install only the app page and selected module registry closure.
 setup:
 	npm install
-	npx surface-ui add $(UI_ITEMS)
-	go mod tidy
+	go mod download
+	go run ./cmd/manifold generate -f cmd/manifold/manifold.yaml --install-ui
 
 # What CI runs.
-check: generate-check ui-verify lint typecheck build vet test go-build scan
+check: generate-check pins-check ui-verify lint typecheck build vet test go-build scan
 
-# The app is cmd/manifold/surface.yaml. Everything else in cmd/manifold, and the page's module list
-# (web/src/generated/manifold.ts), is written from it: run this after editing it, and commit the result.
-SURFACE_YAML := cmd/manifold/surface.yaml
+# Producer development builds this checkout's CLI; external apps isolate their released tool.
+MANIFOLD_YAML := cmd/manifold/manifold.yaml
 generate:
-	go tool surface generate -f $(SURFACE_YAML)
+	go run ./cmd/manifold generate -f $(MANIFOLD_YAML)
 
-# Fails when the generated files are not what surface.yaml says.
-generate-check: generate
-	git diff --exit-code -- cmd/manifold web/src/generated
+# Compare generation in a disposable copy, including uncommitted outputs under review.
+generate-check:
+	go run ./cmd/manifold check -f $(MANIFOLD_YAML)
 
 build: ui-verify
 	npm run build
@@ -88,3 +78,7 @@ go-build:
 DATA_DIR ?= .data
 serve: build go-build
 	MANIFOLD_DATA_DIR=$(DATA_DIR) ./bin/manifold serve
+
+# Platform versions come from the app-selected Substrate BOM.
+pins-check:
+	go tool substrate pins check --app .

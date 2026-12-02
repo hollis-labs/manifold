@@ -1,0 +1,17 @@
+{
+  "sources": [
+    {
+      "module": "github.com/hollis-labs/manifold-modules",
+      "webPrefix": "@manifold/modules/",
+      "catalog": "collection.json"
+    }
+  ],
+  "modules": [
+    {
+      "id": "manifold",
+      "import": "github.com/hollis-labs/manifold/modules/manifold",
+      "web": "modules/manifold/web/index.tsx"
+    }
+  ],
+  "registryItems": []
+}

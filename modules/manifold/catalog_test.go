@@ -226,7 +226,7 @@ func TestCatalogTool(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if md := out.(catalog.Module); md.ID != "notes" || len(md.Tools) == 0 || md.Package != "github.com/hollis-labs/surface/modules/notes" {
+	if md := out.(catalog.Module); md.ID != "notes" || len(md.Tools) == 0 || md.Package != "github.com/hollis-labs/manifold-modules/modules/notes" {
 		t.Errorf("notes: %+v", md)
 	}
 	if builds.Load() != 0 {

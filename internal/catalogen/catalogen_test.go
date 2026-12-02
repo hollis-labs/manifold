@@ -11,7 +11,7 @@ import (
 	"github.com/hollis-labs/manifold/internal/modsource"
 )
 
-// The embedded catalog/surface_modules.json is what catalogen writes now, from the Surface
+// The embedded catalog/collection_modules.json is what catalogen writes now, from the Surface
 // go.mod pins. When this fails after moving Surface: go generate ./catalog, and commit.
 func TestGeneratedIsCurrent(t *testing.T) {
 	got, _, err := Generate()
@@ -19,7 +19,7 @@ func TestGeneratedIsCurrent(t *testing.T) {
 		t.Fatal(err)
 	}
 	if want := catalog.SurfaceModulesJSON(); !bytes.Equal(got, want) {
-		t.Fatalf("catalog/surface_modules.json is out of date: run go generate ./catalog and commit it (generated %d bytes, embedded %d)", len(got), len(want))
+		t.Fatalf("catalog/collection_modules.json is out of date: run go generate ./catalog and commit it (generated %d bytes, embedded %d)", len(got), len(want))
 	}
 	mods, version, err := catalog.SurfaceModules()
 	if err != nil || version == "" || len(mods) == 0 {

@@ -163,12 +163,10 @@ func (c *checker) checkDeploy() {
 		if r.Store {
 			stores = append(stores, "modules/"+r.Ref.ID+"/"+r.Ref.ID+".db")
 		}
-		if r.Source == sourceLocal || r.Source == sourceExternal {
-			how = append(how, r.Ref.ID+" from "+r.StoreHow)
-		}
+		how = append(how, r.Ref.ID+" from "+r.StoreHow)
 	}
 	src := "Surface core's surface.db, and its agent's chat.db and agents/" + c.m.App + "/nanite.db; " +
-		"module stores from their manifests: Surface modules from the catalog (Surface " + c.surfaceV + ")"
+		"module stores from their selected source manifests"
 	if len(how) > 0 {
 		src += "; " + strings.Join(how, "; ")
 	}
