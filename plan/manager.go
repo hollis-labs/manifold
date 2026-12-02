@@ -130,7 +130,7 @@ type Manager struct {
 	mu      sync.Mutex
 	plans   map[string]*Plan
 	done    map[string]chan struct{}
-	queue   []string
+	queue   []queuedPlan
 	applies map[string]bool
 	// apps carries each queued plan's app from Submit to its run: the record keeps only the
 	// app's key, the run needs its pins as the inventory read them.
@@ -140,6 +140,13 @@ type Manager struct {
 	ctx    context.Context
 	cancel context.CancelFunc
 	wg     sync.WaitGroup
+}
+
+// queuedPlan becomes runnable only after its queued notification returns.
+// The worker waits outside mu so callbacks can read, submit, or close the manager.
+type queuedPlan struct {
+	id        string
+	published <-chan struct{}
 }
 
 // NewManager loads the stored plans and starts the worker. A plan that was queued or running
@@ -236,16 +243,21 @@ func (m *Manager) Submit(ref string, changes []Change) (Plan, error) {
 	m.mu.Lock()
 	m.plans[id] = p
 	m.done[id] = make(chan struct{})
-	m.queue = append(m.queue, id)
+	published := make(chan struct{})
+	m.queue = append(m.queue, queuedPlan{id: id, published: published})
 	m.apps[id] = app
 	m.persist(p)
 	out := m.view(p)
 	m.mu.Unlock()
+	// Release the worker even if a caller recovers a notification panic.
+	defer func() {
+		close(published)
+		select {
+		case m.wake <- struct{}{}:
+		default:
+		}
+	}()
 	m.publish(Event{ID: id, Status: StatusQueued})
-	select {
-	case m.wake <- struct{}{}:
-	default:
-	}
 	return out, nil
 }
 
@@ -339,12 +351,12 @@ func (m *Manager) worker() {
 	defer m.wg.Done()
 	for {
 		m.mu.Lock()
-		var id string
+		var next queuedPlan
 		if len(m.queue) > 0 {
-			id, m.queue = m.queue[0], m.queue[1:]
+			next, m.queue = m.queue[0], m.queue[1:]
 		}
 		m.mu.Unlock()
-		if id == "" {
+		if next.id == "" {
 			select {
 			case <-m.ctx.Done():
 				return
@@ -352,10 +364,15 @@ func (m *Manager) worker() {
 				continue
 			}
 		}
+		select {
+		case <-m.ctx.Done():
+			return
+		case <-next.published:
+		}
 		if m.ctx.Err() != nil {
 			return
 		}
-		m.runOne(id)
+		m.runOne(next.id)
 	}
 }
 
