@@ -1,0 +1,7 @@
+module {{ .computed.module_path }}/tools
+
+go {{ .inputs.go_version }}
+
+require github.com/hollis-labs/manifold {{ .inputs.manifold_version }}
+
+tool github.com/hollis-labs/manifold/cmd/manifold

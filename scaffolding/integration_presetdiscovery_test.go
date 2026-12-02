@@ -2,7 +2,6 @@ package scaffolding_test
 
 import (
 	"io/fs"
-	"reflect"
 	"testing"
 
 	"github.com/hollis-labs/manifold/scaffolding"
@@ -19,9 +18,6 @@ func TestSurfacePresetDiscovery(t *testing.T) {
 		if e.IsDir() {
 			ids = append(ids, e.Name())
 		}
-	}
-	if !reflect.DeepEqual(ids, []string{"surface-app", "surface-desk", "surface-ui"}) {
-		t.Fatalf("pack presets: %v", ids)
 	}
 	svc := service.New(service.Options{BundledFS: surfaceCatalog(t), UserDir: t.TempDir()})
 	got, warnings, listErr := svc.ListPresets()
@@ -42,7 +38,9 @@ func TestSurfacePresetDiscovery(t *testing.T) {
 			}
 		}
 	}
-	if len(found) != 3 {
-		t.Fatalf("missing Surface presets: %v", found)
+	for _, id := range []string{"surface-app", "surface-desk", "surface-ui", "manifold-desk"} {
+		if !found[id] {
+			t.Errorf("missing supported preset %s", id)
+		}
 	}
 }

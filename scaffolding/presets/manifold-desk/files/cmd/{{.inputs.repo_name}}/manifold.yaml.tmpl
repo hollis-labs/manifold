@@ -1,0 +1,24 @@
+# App-owned composition. make generate writes the Go/web wiring and source declaration.
+app: {{ .inputs.repo_name }}
+title: {{ quote .computed.app_title }}
+addr: 127.0.0.1:{{ .inputs.port }}
+auth: identity
+home: start
+modules:
+  core: none
+  reason: "starter app: select shared modules explicitly as needed"
+{{- if .inputs.shared_modules }}
+  sources:
+    - module: github.com/hollis-labs/manifold-modules
+      web_prefix: "@manifold/modules/"
+      catalog: collection.json
+{{- else }}
+  sources: []
+{{- end }}
+  add:
+    - start
+{{- if .inputs.shared_modules }}
+{{- range $id := split "," .inputs.shared_modules }}
+    - {{ $id }}
+{{- end }}
+{{- end }}

@@ -33,7 +33,7 @@ jobs:
       - run: go vet ./...
       - run: go test -race ./...
       # This proves the preserved Surface preset path, not the unreleased
-      # manifold-modules cutover. Keep that distinction in release evidence.
+      # feature-bearing published Manifold CLI cutover. Keep that distinction in release evidence.
       - name: Published Surface consumer acceptance
         env:
           FOLIO_SURFACE_ACCEPTANCE: all

@@ -1,0 +1,17 @@
+module {{ .computed.module_path }}
+
+go {{ .inputs.go_version }}
+
+require (
+	github.com/hollis-labs/surface v{{ .inputs.surface_version }}
+	github.com/hollis-labs/substrate v0.1.1-0.20261201061028-6f985c952f12
+{{- if .inputs.shared_modules }}
+	github.com/hollis-labs/manifold-modules {{ .inputs.collection_version }}
+{{- end }}
+)
+
+// The selected SDK engines run in the app graph. Manifold itself is isolated in tools/.
+tool (
+	github.com/hollis-labs/surface/cmd/surface
+	github.com/hollis-labs/substrate/cmd/substrate
+)

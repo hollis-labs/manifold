@@ -1,0 +1,92 @@
+folio_version: "0.1"
+id: manifold-desk
+version: 0.2.0
+description: A Manifold-composed desk with an app-owned starter, identity and explicit optional collection modules
+author: hollis-labs
+license: MIT
+
+composes:
+  - id: surface-ui
+    version: ">=0.1,<1.0"
+    source: local
+    path: ../surface-ui
+    vars:
+      kind: desk
+
+inputs:
+  - name: kind
+    type: enum
+    values: [desk]
+    default: desk
+  - name: repo_name
+    type: string
+    required: true
+    # The app id the generator accepts: a lower-case letter, then up to 39 letters, digits or dashes.
+    pattern: "^[a-z][a-z0-9-]{0,39}$"
+    description: Repository, binary and app name (lowercase, hyphens allowed, at most 40 characters)
+  - name: title
+    type: string
+    default: ""
+    pattern: "^[^\\x00-\\x1f\\x7f]*$"
+    description: How a person reads the app's name (default from repo_name)
+  - name: surface_version
+    type: string
+    default: "0.29.0"
+    pattern: "^[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z]+([.-][0-9A-Za-z]+)*)?$"
+    description: The Surface release. The registry is read at the tag v<this>; @hollis-labs/surface-* and github.com/hollis-labs/surface are pinned to it exactly
+  - name: github_owner
+    type: string
+    default: hollis-labs
+    pattern: "^[A-Za-z0-9][A-Za-z0-9-]*$"
+    description: GitHub owner, for the Go module path github.com/<owner>/<repo_name>
+  - name: port
+    type: string
+    default: "8300"
+    pattern: "^[0-9]{4,5}$"
+    description: The server's loopback port
+
+  - name: go_version
+    type: string
+    required: true
+    pattern: '^[0-9]+\.[0-9]+\.[0-9]+$'
+    description: Go floor from the selected Substrate BOM (toolchain.go_floor); supplied by the composing CLI, never a separate preset default
+  - name: manifold_version
+    type: string
+    required: true
+    pattern: '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'
+    description: Exact published Manifold CLI version supporting modules.sources; no inferred or future release
+  - name: collection_version
+    type: string
+    default: "v0.1.0"
+    pattern: '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'
+    description: Exact collection release, used only when shared_modules is nonempty
+  - name: shared_modules
+    type: string
+    default: ""
+    pattern: '^([a-z][a-z0-9-]*(,[a-z][a-z0-9-]*)*)?$'
+    description: Explicit comma-separated collection module IDs; no shared modules by default
+
+computed:
+  surface_ref: "v{{ .inputs.surface_version }}"
+  app_title: '{{ if .inputs.title }}{{ .inputs.title }}{{ else }}{{ title (replace "-" " " .inputs.repo_name) }}{{ end }}'
+  module_path: "github.com/{{ .inputs.github_owner }}/{{ .inputs.repo_name }}"
+
+files:
+  source: ./files
+  template_suffix: .tmpl
+
+sync:
+  default: prompt
+  rules:
+    - glob: "modules/**"
+      policy: skip
+    - glob: "cmd/**"
+      policy: skip
+    - glob: "web/src/generated/**"
+      policy: skip
+    - glob: "go.mod"
+      policy: skip
+    - glob: "go.sum"
+      policy: skip
+    - glob: "tools/**"
+      policy: skip

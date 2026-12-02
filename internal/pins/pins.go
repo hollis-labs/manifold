@@ -90,6 +90,7 @@ func Targets(root string) bom.Targets {
 		Workflows: []string{
 			filepath.Join(root, ".github", "workflows", "folio-checks.yml"),
 			filepath.Join(root, ".github", "workflows", "scaffolding-checks.yml"),
+			filepath.Join(root, "scaffolding", "presets", "manifold-desk", "files", ".github", "workflows", "ci.yml.tmpl"),
 		},
 	}
 }
