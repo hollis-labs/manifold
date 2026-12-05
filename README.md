@@ -38,6 +38,10 @@ setup/generate/UI/check workflow. The maintained desk, plain web and Folio servi
 serve different app shapes. Existing apps adopt guidance deliberately, preserving authored
 instructions, policy and independent release cadence.
 
+## Discover a service
+
+Run `manifold connections discover "$SERVICE_BASE_URL"` to print a configured service’s public descriptor as JSON. Set the URL to the service base, including its mount path. The reader fetches `.well-known/service.json` under that path. Go apps can call `connections.Discover(ctx, serviceBase)` from `github.com/hollis-labs/manifold/connections`. The result includes the advertised audience, service URLs, scope descriptions and default selections, and OpenAPI location (which may be empty). Discovery performs one read and does not create a grant or save a connection.
+
 ## What it shows
 
 - **Apps** (`manifold`): every repository in hollis-labs, hollis-skunkworks and hollis-projects with a

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Read a configured service’s public connection descriptor from Go or with `manifold connections discover`.
+
 ## [0.3.1] - 2026-12-02
 
 - Create maintained desks with the published agent-entry preset pack v0.1.1 and isolated CLI v0.3.0, making local inspection and task routing available without changing existing apps or legacy SDK defaults.
