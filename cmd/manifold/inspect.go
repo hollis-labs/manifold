@@ -96,6 +96,7 @@ func runInspect(ctx context.Context, args []string, stdout, stderr io.Writer) in
 func printPrebootHelp(w io.Writer) {
 	fmt.Fprint(w, `Manifold commands (before the app starts):
   inspect   local app/contracts/source/docs report; offline, read-only
+  connections discover SERVICE_BASE_URL   read a configured service descriptor as JSON
   preview   preview app creation with the existing engine; does not create an app
   generate  write generated app wiring; --install-ui may install registry items
   check     app conformance; default includes scratch generation

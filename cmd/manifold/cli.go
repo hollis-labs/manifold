@@ -33,18 +33,20 @@ func init() {
 	}
 	if len(os.Args) == 3 && os.Args[1] == "help" {
 		switch os.Args[2] {
-		case "apps", "drift", "generate", "check", "pins", "inspect", "preview":
+		case "apps", "drift", "generate", "check", "pins", "inspect", "preview", "connections":
 			os.Args = []string{os.Args[0], os.Args[2], "--help"}
 		}
 	}
 	switch os.Args[1] {
-	case "apps", "drift", "generate", "check", "pins", "inspect", "preview":
+	case "apps", "drift", "generate", "check", "pins", "inspect", "preview", "connections":
 	default:
 		return
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	var code int
 	switch os.Args[1] {
+	case "connections":
+		code = runConnections(ctx, os.Args[2:], os.Stdout, os.Stderr)
 	case "inspect":
 		code = runInspect(ctx, os.Args[2:], os.Stdout, os.Stderr)
 	case "preview":
