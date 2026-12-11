@@ -1,6 +1,6 @@
 module github.com/hollis-labs/manifold/scaffolding
 
-go 1.26.11
+go 1.26.12
 
 require (
 	github.com/hollis-labs/manifold/folio v0.1.0
