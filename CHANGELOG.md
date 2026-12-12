@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Move to Surface v0.33.0: Substrate's telemetry module is wired in (off until **Settings → Integrations → Telemetry**, `HOLLIS_OTEL_ENABLED` or `<APP>_OTEL_ENABLED` turns it on) and traces the whole API by route pattern. `cmd/manifold`'s Substrate manifest and wiring are regenerated. New desks from `newapp` still default to Surface 0.32.0 through preset pack `scaffolding/v0.1.2`.
+
 ## [0.4.0] - 2026-12-12
 
 - Read a configured service’s public connection descriptor from Go or with `manifold connections discover`.
