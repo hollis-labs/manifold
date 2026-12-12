@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Read a configured service’s public connection descriptor from Go or with `manifold connections discover`.
+- Move to Surface v0.32.0 and manifold-modules v0.3.0 (Substrate `70c58ddc26e8`). The desk picks up Surface's 0.30 restyle (bundled Inter, shared sidebars, timelines, record headers and widgets), owner settlement of requests, Settings → Integrations, and the Chat overlay's **Settle**. New desks from `newapp` and the `manifold-desk` preset default to Surface 0.32.0; the module catalog is regenerated.
 
 ## [0.3.1] - 2026-12-02
 
