@@ -42,13 +42,14 @@ defaults:
 jobs:
   test:
     name: test (framework tests required)
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, build]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-go@v6
         with:
           go-version-file: folio/go.mod
           cache-dependency-path: folio/go.sum
+          cache: false   # self-hosted: the module cache persists on the builder
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
@@ -77,13 +78,14 @@ jobs:
 
   lint:
     name: lint
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, build]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-go@v6
         with:
           go-version-file: folio/go.mod
           cache-dependency-path: folio/go.sum
+          cache: false   # self-hosted: the module cache persists on the builder
       - uses: golangci/golangci-lint-action@v7
         with:
           version: v2.11.4
@@ -91,13 +93,14 @@ jobs:
 
   vuln:
     name: govulncheck
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, build]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-go@v6
         with:
           go-version-file: folio/go.mod
           cache-dependency-path: folio/go.sum
+          cache: false   # self-hosted: the module cache persists on the builder
       - name: govulncheck
         run: |
           version=$(awk -F'"' '/^  govulncheck_version:/ { print $2 }' platform-pins.yaml)
@@ -106,7 +109,7 @@ jobs:
 
   pins:
     name: platform pins
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, build]
     steps:
       - uses: actions/checkout@v5
       # Every version pin Folio carries (preset defaults, rendered workflow templates) must agree with
