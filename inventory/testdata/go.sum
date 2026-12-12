@@ -1,0 +1,8 @@
+github.com/hollis-labs/substrate v0.1.1-0.20261212004249-df3801dfba6e h1:orpBdMxd+UUl+zJpn1iKE1fGqbOshU4IzMH6KKDMGRM=
+github.com/hollis-labs/substrate v0.1.1-0.20261212004249-df3801dfba6e/go.mod h1:uYGyQZSqg0lBO6ISL6CPOEHdF125vw2zXeG0A7NkYT0=
+github.com/hollis-labs/surface v0.27.1 h1:hpm0bKFtSmIad8ZQbNpEhos/o9bF8asI3x0Ntu78v5g=
+github.com/hollis-labs/surface v0.27.1/go.mod h1:fkD0WU6WM+3pveY68ZpTtk/EvN6Ef+NHBUKRtpaORzA=
+gopkg.in/check.v1 v0.0.0-20161208181325-20d25e280405 h1:yhCVgyC4o1eVCa2tZl7eS0r+SDo693bJlVdllGtEeKM=
+gopkg.in/check.v1 v0.0.0-20161208181325-20d25e280405/go.mod h1:Co6ibVJAznAaIkqp8huTwlJQCZ016jof/cbN4VW5Yz0=
+gopkg.in/yaml.v3 v3.0.1 h1:fxVm/GzAzEWqLHuvctI91KS9hhNmmWOoWu0XTYJS7CA=
+gopkg.in/yaml.v3 v3.0.1/go.mod h1:K4uyk7z7BCEPqu6E+C64Yfv1cQ7kz7rIZviUmN+EgEM=

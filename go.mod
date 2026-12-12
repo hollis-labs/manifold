@@ -8,7 +8,7 @@ require (
 	github.com/hollis-labs/manifold-modules v0.1.0
 	github.com/hollis-labs/manifold/folio v0.1.0
 	github.com/hollis-labs/manifold/scaffolding v0.1.1
-	github.com/hollis-labs/substrate v0.1.1-0.20261201061028-6f985c952f12
+	github.com/hollis-labs/substrate v0.1.1-0.20261212004249-df3801dfba6e
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.2
 	golang.org/x/mod v0.42.0
 	gopkg.in/yaml.v3 v3.0.1

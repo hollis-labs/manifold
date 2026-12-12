@@ -27,6 +27,7 @@ jobs:
         with:
           go-version-file: scaffolding/go.mod
           cache-dependency-path: scaffolding/go.sum
+          cache: false   # self-hosted: the module cache persists on the builder
       - uses: actions/setup-node@v4
         with:
           node-version: "24"

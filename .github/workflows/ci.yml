@@ -18,10 +18,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-          cache: npm
       - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
+          cache: false   # self-hosted: the module cache persists on the builder
       - name: npm ci (commit package-lock.json after `make setup`)
         run: npm ci
       # cmd/manifold and web/src/generated are written from cmd/manifold/manifold.yaml.
