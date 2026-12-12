@@ -105,8 +105,8 @@ github.com/hollis-labs/manifold-modules v0.3.0 h1:uP/nwzV3pOTFfjPvGiZqU+XMRwsk4h
 github.com/hollis-labs/manifold-modules v0.3.0/go.mod h1:/Uhbj/p8m20WC8SLSF2W4dz2Hlde9Ml7EZtPR/EOgQA=
 github.com/hollis-labs/manifold/folio v0.1.0 h1:Ys5cKr9QHgdDZm8UzIVTs11QArP7v1ornTItm/s+484=
 github.com/hollis-labs/manifold/folio v0.1.0/go.mod h1:OyXAC+pqAAwEvU5mpZld7ftiifxdUKHEy78t5RJCAis=
-github.com/hollis-labs/manifold/scaffolding v0.1.1 h1:ebj6nP0d5mk4mYw4Z8XYFSptYsGn8joZgfl5RgTI9yI=
-github.com/hollis-labs/manifold/scaffolding v0.1.1/go.mod h1:qSsPkYbEe3xdOcox+1KrEtuVXUMrzg6kFOsL+ajAMCw=
+github.com/hollis-labs/manifold/scaffolding v0.1.2 h1:7cwCmV9ZVfks7BYsIxwhPVG1DxqZMePP8uQuCyokOHo=
+github.com/hollis-labs/manifold/scaffolding v0.1.2/go.mod h1:m1CsfdOYRLlwQllW8lZkJUJ4cq64oKAs9JHpCrdiV1w=
 github.com/hollis-labs/nanite v0.21.0 h1:6+iVFquSLkcoSsjQ+L/rmjQaQrbXYFMEAdPjRjMBvBE=
 github.com/hollis-labs/nanite v0.21.0/go.mod h1:058OtBd8C2g39yprCONlI3UO0pCpEhOXbdHW3CO2PwM=
 github.com/hollis-labs/substrate v0.1.1-0.20261212175403-70c58ddc26e8 h1:Orn9Rrlo8krFTH7XDL+8OaVRuwwD9GU9F8e/5uRDh2Q=
