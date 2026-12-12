@@ -520,7 +520,7 @@ func TestPreviewManifoldDesk(t *testing.T) {
 			for _, dep := range mod.Require {
 				selected[dep.Mod.Path] = dep.Mod.Version
 			}
-			if selected["github.com/hollis-labs/surface"] != "v0.29.0" || selected["github.com/hollis-labs/manifold"] != "" {
+			if selected["github.com/hollis-labs/surface"] != SurfaceModVersion || selected["github.com/hollis-labs/manifold"] != "" {
 				t.Fatalf("runtime graph: %+v", selected)
 			}
 			if (selected["github.com/hollis-labs/manifold-modules"] != "") != (shared != "") {

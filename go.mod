@@ -7,7 +7,7 @@ require github.com/hollis-labs/surface v0.32.0
 require (
 	github.com/hollis-labs/manifold-modules v0.3.0
 	github.com/hollis-labs/manifold/folio v0.1.0
-	github.com/hollis-labs/manifold/scaffolding v0.1.1
+	github.com/hollis-labs/manifold/scaffolding v0.1.2
 	github.com/hollis-labs/substrate v0.1.1-0.20261212175403-70c58ddc26e8
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.2
 	golang.org/x/mod v0.42.0
