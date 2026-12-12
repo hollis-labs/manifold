@@ -99,9 +99,9 @@ if [ "$selftest" = 1 ]; then
 		fi
 	}
 	CHK=presets/go-baseline/files/.github/workflows/check.yml.tmpl
-	mutate "go-default-wrong" presets/base/preset.yaml 's/default: "1.26.11"/default: "1.26.5"/' "go-default:presets/base/preset.yaml"
-	mutate "go-mod-wrong" go.mod 's/^go 1\.26\.11$/go 1.26.5/' "go-mod:go.mod"
-	mutate "floor-script-wrong" scripts/check-lib-conformance.sh 's/"\$patch" -ge 11 \]/"$patch" -ge 5 ]/' "go-floor-script:scripts/check-lib-conformance.sh"
+	mutate "go-default-wrong" presets/base/preset.yaml 's/default: "1.26.12"/default: "1.26.5"/' "go-default:presets/base/preset.yaml"
+	mutate "go-mod-wrong" go.mod 's/^go 1\.26\.12$/go 1.26.5/' "go-mod:go.mod"
+	mutate "floor-script-wrong" scripts/check-lib-conformance.sh 's/"\$patch" -ge 12 \]/"$patch" -ge 5 ]/' "go-floor-script:scripts/check-lib-conformance.sh"
 	# The executable Folio CI lives at the parent repository root. Exercise
 	# workflow pins using the generated consumer template in this module.
 	mutate "checkout-wrong" "$CHK" '1,/actions\/checkout@v5/s/actions\/checkout@v5/actions\/checkout@v4/' "checkout:$CHK"
