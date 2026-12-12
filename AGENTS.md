@@ -1,6 +1,6 @@
 # Manifold
 
-A Surface desk app: a Go server built on `github.com/hollis-labs/surface` (v0.32.0) and a page built on
+A Surface desk app: a Go server built on `github.com/hollis-labs/surface` (v0.33.0) and a page built on
 `@hollis-labs/surface-page` (windows that tile, tab and float, the palette, the agent panel, cards). The app's own work is its
 modules: Go in `modules/<id>/`, its views in `modules/<id>/web/index.tsx`. The app is `cmd/manifold/manifold.yaml`;
 `make generate` writes the rest of `cmd/manifold` and `web/src/generated/manifold.ts` from it (commit them).
@@ -18,7 +18,7 @@ Its rules are Surface's. Read `docs/building-a-view.md` and `docs/gui.md` in git
 - **Colours only as the theme's tokens** (`bg-card`, `text-muted-foreground`, `border-border`). No hex, `rgb()` or `oklch()`
   in a view. `className` on a component says where it sits (`w-64`, `flex-1`, `ml-auto`), never how it looks.
 - **Never edit a file under `src/components/`.** Those are installed copies of the registry at the ref in `ui.lock.json`
-  (v0.32.0). `npx surface-ui verify` fails CI and both build entry points when one differs.
+  (v0.33.0). `npx surface-ui verify` fails CI and both build entry points when one differs.
 - **A look is changed in the registry or the theme, never in this app.** A different colour, radius or font everywhere, a
   component that looks different, a new variant, a component the registry lacks: all of these are changes in the Surface
   repository (`registry/ui/`, `registry/theme/surface.css`), released with a Surface tag and then synced here.

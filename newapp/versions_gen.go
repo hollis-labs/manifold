@@ -6,7 +6,7 @@ package newapp
 const (
 	FolioVersion       = "v0.1.0"                               // github.com/hollis-labs/manifold/folio
 	SubstrateVersion   = "v0.1.1-0.20261212175403-70c58ddc26e8" // github.com/hollis-labs/substrate
-	SurfaceModVersion  = "v0.32.0"                              // github.com/hollis-labs/surface
+	SurfaceModVersion  = "v0.33.0"                              // github.com/hollis-labs/surface
 	SurfacePackVersion = "v0.1.2"                               // github.com/hollis-labs/manifold/scaffolding
 	GoFloor            = "1.26.12"                              // selected Substrate BOM toolchain.go_floor
 )

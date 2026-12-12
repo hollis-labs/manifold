@@ -6,7 +6,7 @@ release, with CI, open pull requests and what its running instances report.
 
 The Apps and drift inventory is read-only.
 
-A Surface desk app on Surface v0.32.0: a Go server (`github.com/hollis-labs/surface`) and its page
+A Surface desk app on Surface v0.33.0: a Go server (`github.com/hollis-labs/surface`) and its page
 (`@hollis-labs/surface-page`), with one module of its own, `manifold`. It was scaffolded with Folio's
 `surface-desk` preset (`.folio.yaml`) and is wired from `cmd/manifold/manifold.yaml`.
 
@@ -239,7 +239,7 @@ github.com/hollis-labs/surface.
 
 ### Published module sources
 
-Manifold uses Surface v0.32.0 and the published `manifold-modules` v0.3.0 collection.
+Manifold uses Surface v0.33.0 and the published `manifold-modules` v0.3.0 collection.
 Its own composition remains one app-owned module. The collection's generated catalog
 drives reusable-module discovery and catalog enrichment, without a live Registry service.
 See [app-selected sources and tools](manifest/README.md) for external app adoption, independent

@@ -2,7 +2,7 @@ module github.com/hollis-labs/manifold
 
 go 1.26.12
 
-require github.com/hollis-labs/surface v0.32.0
+require github.com/hollis-labs/surface v0.33.0
 
 require (
 	github.com/hollis-labs/manifold-modules v0.3.0
