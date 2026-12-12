@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## [0.4.0] - 2026-12-12
 
 - Read a configured service’s public connection descriptor from Go or with `manifold connections discover`.
 - Move to Surface v0.32.0 and manifold-modules v0.3.0 (Substrate `70c58ddc26e8`). The desk picks up Surface's 0.30 restyle (bundled Inter, shared sidebars, timelines, record headers and widgets), owner settlement of requests, Settings → Integrations, and the Chat overlay's **Settle**. `newapp` creates desks from the published preset pack `scaffolding/v0.1.2`, whose `manifold-desk` defaults to Surface 0.32.0, Substrate `70c58ddc26e8` and manifold-modules v0.3.0 and installs the Inter font the new theme imports. The module catalog is regenerated.

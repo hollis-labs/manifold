@@ -6,7 +6,7 @@ release, with CI, open pull requests and what its running instances report.
 
 The Apps and drift inventory is read-only.
 
-A Surface desk app on Surface v0.29.0: a Go server (`github.com/hollis-labs/surface`) and its page
+A Surface desk app on Surface v0.32.0: a Go server (`github.com/hollis-labs/surface`) and its page
 (`@hollis-labs/surface-page`), with one module of its own, `manifold`. It was scaffolded with Folio's
 `surface-desk` preset (`.folio.yaml`) and is wired from `cmd/manifold/manifold.yaml`.
 
@@ -239,7 +239,7 @@ github.com/hollis-labs/surface.
 
 ### Published module sources
 
-Manifold uses Surface v0.29.0 and the published `manifold-modules` v0.1.0 collection.
+Manifold uses Surface v0.32.0 and the published `manifold-modules` v0.3.0 collection.
 Its own composition remains one app-owned module. The collection's generated catalog
 drives reusable-module discovery and catalog enrichment, without a live Registry service.
 See [app-selected sources and tools](manifest/README.md) for external app adoption, independent
@@ -263,18 +263,18 @@ app, switch active seats or complete source deprecation/removal and live ownersh
 Manifold’s tooling cutover. The renderer and generic presets live in `folio`;
 maintained desk and preserved legacy templates live in `scaffolding`.
 The factory consumes published `github.com/hollis-labs/manifold/folio v0.1.0`
-and `github.com/hollis-labs/manifold/scaffolding v0.1.0`.
+and `github.com/hollis-labs/manifold/scaffolding v0.1.2`.
 
 The New app UI and `manifold_new_app_preview` tool preview the compiled release's
 presets; they do not create a repository. `manifold-desk` is preferred for a new
 desk, with identity enabled, an app-owned starter and explicit optional collection
-selection. Its SDK defaults to 0.29.0; the legacy `surface-desk` and `surface-app`
+selection. Its SDK defaults to 0.32.0; the legacy `surface-desk` and `surface-app`
 keep their compatible 0.28.9 defaults. Explicit preset and version choices survive.
 The factory supplies the Go floor derived by `go generate ./newapp` from its selected
 Substrate BOM and the real feature-bearing Manifold v0.1.0 generator in an isolated
 tools module.
 
-Follow the preview's commands to clone the exact `scaffolding/v0.1.0` pack and
+Follow the preview's commands to clone the exact `scaffolding/v0.1.2` pack and
 create local files using the destination Folio CLI. There is no `manifold new`
 command. The app then uses `make setup`, `make check` and its independently pinned
 Manifold generator. This source integration does not itself prove a newly published

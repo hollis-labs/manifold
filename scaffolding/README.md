@@ -47,8 +47,8 @@ own app can upgrade independently of the pack’s preserved defaults.
 `manifold-desk` starts with one app-owned module, identity enabled, and `start` as
 home. It has no implicit shared/core module set. `shared_modules=notes` (or other
 explicit comma-separated collection IDs) declares `modules.sources` and pins
-`github.com/hollis-labs/manifold-modules` at its real v0.1.0 release. The default
-Surface Go/npm/registry line is v0.29.0. The app and selected collection determine
+`github.com/hollis-labs/manifold-modules` at its real v0.3.0 release. The default
+Surface Go/npm/registry line is v0.32.0. The app and selected collection determine
 module/menu composition and installed registry requirements; the starter adds
 theme/card/text. The app-owned module example does not require a collection or
 SDK edit. No provider/service is needed for setup, local tools or notes.
