@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.1.2] - 2026-12-12
+
+- `manifold-desk` defaults to Surface 0.32.0, Substrate `70c58ddc26e8` and the
+  manifold-modules collection v0.3.0, and installs `@fontsource-variable/inter`,
+  which the Surface 0.30+ theme imports. Legacy Surface presets are unchanged.
+
+## [0.1.1] - 2026-12-02
+
+- Standalone agent entry and selected-release guidance.
+
 ## [0.1.0] - 2026-12-02
 
 - Publish the first independent `github.com/hollis-labs/manifold/scaffolding`

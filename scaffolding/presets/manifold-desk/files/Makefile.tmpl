@@ -20,7 +20,7 @@ tools:
 # explicitly; generation itself must not repair or raise the app's pins.
 runtime-deps: app-deps
 	GOWORK=off go get github.com/hollis-labs/surface/app@v{{ .inputs.surface_version }} github.com/hollis-labs/surface/cmd/surface@v{{ .inputs.surface_version }}
-	GOWORK=off go get github.com/hollis-labs/substrate/cmd/substrate@v0.1.1-0.20261201061028-6f985c952f12
+	GOWORK=off go get github.com/hollis-labs/substrate/cmd/substrate@v0.1.1-0.20261212175403-70c58ddc26e8
 
 # Tool downloads do not populate the app's selected collection sources. Bootstrap
 # the exact committed app graph before invoking the readonly generator, including in CI.
