@@ -129,3 +129,55 @@ func (*mod) Manifest() module.Manifest {return module.Manifest{ID:"notes",Views:
 		t.Fatal("missing legacy source used a CLI fallback: " + rep.Text())
 	}
 }
+
+func TestDeployStoresWithoutCatalog(t *testing.T) {
+	for _, tc := range []struct {
+		name, omit, status string
+	}{
+		{"missing local", "modules/desk/desk.db", Error},
+		{"missing core", "surface.db", Error},
+		{"known stores covered", "", "incomplete"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			app := goodApp()
+			app["cmd/desk/manifold.yaml"] = strings.Replace(deskManifold, "modules:", `modules:
+  sources: [{module: example.com/collection, web_prefix: "@collection/modules/", catalog: collection.json}]`, 1)
+			// notes is shared and precedes the local desk module. Its store is unknown.
+			deploy := strings.Replace(deskDeploy, "modules/notes/notes.db", "unrelated.db", 1)
+			if tc.omit != "" {
+				deploy = strings.Replace(deploy, "/"+tc.omit+",", "/other.db,", 1)
+			}
+			app["deploy.yaml"] = deploy
+			r := run(t, app)
+			shape := r.Shape()
+			if shape.Status != tc.status || worst(r, CheckModulesResolve) != Warn {
+				t.Fatalf("want %s with unresolved catalog, got %s", tc.status, r.Text())
+			}
+			for _, n := range shape.NotRun {
+				if n.ID == CheckDeployStores {
+					t.Fatal("known stores were skipped")
+				}
+			}
+			var incomplete, missing bool
+			for _, x := range r.Results {
+				if x.ID != CheckDeployStores {
+					continue
+				}
+				switch x.Severity {
+				case OK:
+					t.Fatal("partial check reported success")
+				case Warn:
+					incomplete = incomplete || strings.Contains(x.Message, "incomplete")
+				case Error:
+					if tc.omit == "" || !strings.Contains(x.Message, "does not back up "+tc.omit+" ") {
+						t.Fatalf("unexpected store error: %s", x.Message)
+					}
+					missing = true
+				}
+			}
+			if !incomplete || missing != (tc.omit != "") {
+				t.Fatal(r.Text())
+			}
+		})
+	}
+}

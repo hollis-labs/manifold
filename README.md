@@ -56,7 +56,9 @@ Run `manifold connections discover "$SERVICE_BASE_URL"` to print a configured se
 - **Agent tools**, both `read`: `manifold_apps` and `manifold_app` (an app id, a repository or a key).
   The command `manifold.open` opens Apps, or one app with `{app: ...}`.
 - **Shape** (a column of Apps, and the findings in App): each app's conformance, `manifold check` run on the
-  files read over the GitHub API: `ok`, `warn` or `error`, with every finding's check id and message.
+  files read over the GitHub API. The status is `ok`, `warn`, `incomplete` or `error`. Each finding includes its check id and message.
+  When inventory cannot read the selected catalog, it still checks core and local stores. A missing backup is an
+  error. Otherwise, unresolved catalog coverage shows as incomplete. Run `manifold check` in a checkout to resolve the pinned sources.
   `generated.current` is not run there (it needs a clone and the Go toolchain); the app's CI runs it.
   Source-dependent metadata is reported as unknown when a checkout is unavailable.
 - **Unmanaged** (under Apps): repositories that look like Manifold apps but have no manifest, each with why.
@@ -130,7 +132,7 @@ else `cmd/*/surface.yaml`, or `-f`). It exits 1 when a check finds an error; war
 | `web.entry` | an app module with views has no `modules/<id>/web/index.tsx` | it names its page with `web:` |
 | `generated.current` | generating again (into a scratch copy) changes a committed file | the files come from surface.yaml, not manifold.yaml |
 | `pins.exact` | an npm range, or the Go module, the npm packages and the ui.lock.json ref on different versions | every pin is a pre-release; go.mod replaces Surface |
-| `deploy.stores` | a deploy.yaml target does not back up, in a `sqlite_backup` preflight, Surface's `surface.db`, the embedded agent's `chat.db` and `agents/<app>/nanite.db` (expected always: the repository cannot show whether a model is configured, and fleet-install skips a missing file), or a module store (`modules/<id>/<id>.db`) | |
+| `deploy.stores` | a deploy.yaml target does not back up, in a `sqlite_backup` preflight, Surface's `surface.db`, the embedded agent's `chat.db` and `agents/<app>/nanite.db` (expected always: the repository cannot show whether a model is configured, and fleet-install skips a missing file), or a module store (`modules/<id>/<id>.db`) | shared store coverage is incomplete when the catalog is unavailable |
 | `kinds.core` | | a core module declares no item kind (`Manifest.Kinds`) |
 
 Views and stores come from the checked app's selected source: the collection catalog identifies

@@ -80,6 +80,7 @@ export function shapeTone(status?: ShapeStatus): BadgeTone {
   switch (status) {
     case "ok":
       return "success"
+    case "incomplete":
     case "warn":
       return "warning"
     case "error":

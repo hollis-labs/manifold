@@ -55,14 +55,15 @@ type Unmanaged struct {
 
 // Shape statuses.
 const (
-	ShapeOK    = "ok"
-	ShapeWarn  = "warn"
-	ShapeError = "error"
+	ShapeOK         = "ok"
+	ShapeWarn       = "warn"
+	ShapeIncomplete = "incomplete"
+	ShapeError      = "error"
 )
 
 // Shape is an app's conformance (`manifold check`) as the inventory ran it.
 type Shape struct {
-	// Status is ok, warn or error: the worst of the findings.
+	// Status is ok, warn, incomplete (catalog unavailable), or error. Errors take precedence.
 	Status string `json:"status"`
 	// Findings are the checks that warn or fail.
 	Findings []Finding `json:"findings"`
