@@ -89,7 +89,7 @@ func (m *mod) Manifest() module.Manifest {
 				Name: "manifold_apps", Level: module.LevelRead,
 				Description: "List every Manifold app (a repository with a manifold.yaml or surface.yaml) across the hollis-labs, hollis-skunkworks and hollis-projects orgs: " +
 					"its Surface pins (Go module, npm packages, ui.lock.json ref), Substrate pin, drift from the current Surface release (current, behind, incoherent, unknown), " +
-					"its shape (manifold check: ok, warn or error, with the ids of the checks that found something), " +
+					"its shape (manifold check: ok, warn, incomplete or error, with the ids of the checks that found something), " +
 					"CI on the default branch, open pull requests and what its running instances report (from Cerberus resources and the instances file). " +
 					"Also lists unmanaged repositories (they look like Manifold apps but have no manifest, with the reason) and running instances with no manifest. " +
 					"Answers at once from the cache (generated_at says how old it is; one older than 5 minutes is rebuilt in the background); refresh: true reads GitHub again and waits. " +
