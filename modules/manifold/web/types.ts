@@ -89,7 +89,7 @@ export interface Instance {
   matched: boolean
 }
 
-export type ShapeStatus = "ok" | "warn" | "error"
+export type ShapeStatus = "ok" | "warn" | "incomplete" | "error"
 
 /** One problem `manifold check` found (Go: inventory.Finding). */
 export interface Finding {

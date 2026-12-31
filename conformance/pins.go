@@ -143,8 +143,13 @@ func CoreStores(app string) []string {
 // message says which.
 func (c *checker) checkDeploy() {
 	p := c.nearest("deploy.yaml")
+	if c.catalogIncomplete {
+		c.add(CheckDeployStores, Warn, "incomplete backup coverage: %s; shared module stores are unknown", c.stopped)
+	}
 	if p == "" {
-		c.add(CheckDeployStores, OK, "no deploy.yaml")
+		if !c.catalogIncomplete {
+			c.add(CheckDeployStores, OK, "no deploy.yaml")
+		}
 		return
 	}
 	raw, err := c.repo.Read(c.ctx, p)
@@ -195,7 +200,7 @@ func (c *checker) checkDeploy() {
 			c.add(CheckDeployStores, Warn, "module %s is external: whether it has a store is unknown", r.Ref.ID)
 		}
 	}
-	if bad == 0 {
+	if bad == 0 && !c.catalogIncomplete {
 		c.add(CheckDeployStores, OK, "every target of %s backs up %s (%s)", p, strings.Join(stores, ", "), src)
 	}
 }
@@ -206,7 +211,9 @@ func (c *checker) checkDeploy() {
 func backedUp(dbs []string, store string) bool {
 	for _, db := range dbs {
 		if db == store || strings.HasSuffix(db, "/"+store) {
-			if !strings.Contains(store, "/") && (strings.Contains(db, "/modules/") || strings.Contains(db, "/agents/")) {
+			// Include the first component of a relative backup path.
+			full := "/" + db
+			if !strings.Contains(store, "/") && (strings.Contains(full, "/modules/") || strings.Contains(full, "/agents/")) {
 				continue
 			}
 			return true

@@ -77,7 +77,10 @@ func (c *checker) expandAndResolve() bool {
 			}
 			c.add(CheckModulesResolve, severity, "%v", err)
 			c.stopped = "the declared source catalog cannot be read"
-			return false
+			// Continue resolving local modules from this repo. An unavailable
+			// catalog cannot tell us that a shared module is missing.
+			c.catalogIncomplete = true
+			mods = nil
 		}
 	}
 	byID := map[string]catalog.Module{}
@@ -129,6 +132,9 @@ func (c *checker) expandAndResolve() bool {
 			c.fromCatalog(r, m)
 		}
 		c.mods = append(c.mods, r)
+	}
+	if c.catalogIncomplete {
+		return false
 	}
 	for _, id := range missing {
 		c.add(CheckModulesResolve, Error, "module %s is neither the app's modules/%s nor in the selected shared sources; name its import in add if it lives elsewhere", id, id)

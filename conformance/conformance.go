@@ -79,7 +79,7 @@ type Report struct {
 	// Manifest is the manifest's path in the repository ("" when there is none).
 	Manifest string `json:"manifest"`
 	App      string `json:"app,omitempty"`
-	// Status is ok, warn or error: the worst result.
+	// Status is the worst result, or incomplete when the catalog is unavailable and no error was found.
 	Status  string             `json:"status"`
 	Results []Result           `json:"results"`
 	NotRun  []inventory.NotRun `json:"not_run,omitempty"`
@@ -189,6 +189,9 @@ type checker struct {
 	notes    []string
 	stopped  string // why the checks after the manifest were not run
 	surfaceV string
+
+	// Local modules can still be checked when the selected shared catalog cannot be read.
+	catalogIncomplete bool
 }
 
 func (c *checker) add(id, sev, format string, a ...any) {
@@ -217,6 +220,9 @@ func Check(ctx context.Context, repo Repo, manifestPath string, opts Options) *R
 		rep.App = c.m.App
 	}
 	rep.Status = OK
+	if c.catalogIncomplete {
+		rep.Status = inventory.ShapeIncomplete
+	}
 	for _, r := range rep.Results {
 		switch {
 		case r.Severity == Error:
@@ -241,6 +247,10 @@ func (c *checker) run() {
 	c.findGoModule()
 	if !c.expandAndResolve() {
 		for _, id := range []string{CheckViewsKnown, CheckViewsExist, CheckWebEntry, CheckGenerated, CheckDeployStores, CheckKinds} {
+			if id == CheckDeployStores && c.catalogIncomplete {
+				c.checkDeploy()
+				continue
+			}
 			c.notRun = append(c.notRun, inventory.NotRun{ID: id, Why: c.stopped})
 		}
 		c.checkPins()

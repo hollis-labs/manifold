@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.4.2] - 2026-12-31
+
+- Inventory checks deployment backups for core and local stores even when the selected module catalog is unavailable. Missing backups still produce errors. Without an error, the shape status is `incomplete` until the catalog can be checked.
+- A relative backup path under `modules/` or `agents/` no longer counts as a backup of a core database with the same name.
+- The bundled desk uses Surface v0.33.2.
+
 ## [0.4.1] - 2026-12-12
 
 - Move to Surface v0.33.0: Substrate's telemetry module is wired in (off until **Settings → Integrations → Telemetry**, `HOLLIS_OTEL_ENABLED` or `<APP>_OTEL_ENABLED` turns it on) and traces the whole API by route pattern. `cmd/manifold`'s Substrate manifest and wiring are regenerated. New desks from `newapp` still default to Surface 0.32.0 through preset pack `scaffolding/v0.1.2`.
