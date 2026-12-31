@@ -75,7 +75,7 @@ export function instanceTone(i: Instance): BadgeTone {
   }
 }
 
-/** An app's shape (manifold check): ok, warn or error. */
+/** An app's shape (manifold check): ok, warn, incomplete or error. */
 export function shapeTone(status?: ShapeStatus): BadgeTone {
   switch (status) {
     case "ok":

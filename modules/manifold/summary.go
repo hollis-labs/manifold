@@ -27,7 +27,7 @@ type Summary struct {
 	Unmatched   []InstanceStatus `json:"unmatched_instances,omitempty"`
 	// Unmanaged are repositories that look like Manifold apps and have no manifest.
 	Unmanaged []UnmanagedSummary `json:"unmanaged"`
-	// ShapeCounts counts the apps by shape (ok, warn, error).
+	// ShapeCounts counts the apps by shape (ok, warn, incomplete, error).
 	ShapeCounts map[string]int `json:"shape_counts,omitempty"`
 	Ignored     []string       `json:"ignored_manifests,omitempty"`
 	Errors      []string       `json:"errors,omitempty"`
@@ -60,7 +60,7 @@ type AppSummary struct {
 	OpenPRs   *int             `json:"open_prs,omitempty"`
 	Deploy    []string         `json:"deploy_targets,omitempty"`
 	Instances []InstanceStatus `json:"instances,omitempty"`
-	// Shape is ok, warn or error ("" when it was not checked); ShapeFindings are the ids of the
+	// Shape is ok, warn, incomplete or error ("" when it was not checked); ShapeFindings are the ids of the
 	// checks that found something, with their severity ("error pins.exact").
 	Shape         string   `json:"shape,omitempty"`
 	ShapeFindings []string `json:"shape_findings,omitempty"`
