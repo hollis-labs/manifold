@@ -3,6 +3,7 @@
 ## [0.4.2] - 2026-12-31
 
 - Inventory checks deployment backups for core and local stores even when the selected module catalog is unavailable. Missing backups still produce errors. Without an error, the shape status is `incomplete` until the catalog can be checked.
+- A relative backup path under `modules/` or `agents/` no longer counts as a backup of a core database with the same name.
 - The bundled desk uses Surface v0.33.2.
 
 ## [0.4.1] - 2026-12-12

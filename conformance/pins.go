@@ -211,7 +211,9 @@ func (c *checker) checkDeploy() {
 func backedUp(dbs []string, store string) bool {
 	for _, db := range dbs {
 		if db == store || strings.HasSuffix(db, "/"+store) {
-			if !strings.Contains(store, "/") && (strings.Contains(db, "/modules/") || strings.Contains(db, "/agents/")) {
+			// Include the first component of a relative backup path.
+			full := "/" + db
+			if !strings.Contains(store, "/") && (strings.Contains(full, "/modules/") || strings.Contains(full, "/agents/")) {
 				continue
 			}
 			return true

@@ -132,11 +132,13 @@ func (*mod) Manifest() module.Manifest {return module.Manifest{ID:"notes",Views:
 
 func TestDeployStoresWithoutCatalog(t *testing.T) {
 	for _, tc := range []struct {
-		name, omit, status string
+		name, omit, replacement, status string
 	}{
-		{"missing local", "modules/desk/desk.db", Error},
-		{"missing core", "surface.db", Error},
-		{"known stores covered", "", "incomplete"},
+		{"missing local", "modules/desk/desk.db", "other.db", Error},
+		{"missing core", "surface.db", "other.db", Error},
+		{"module path is not core", "chat.db", "modules/chat/chat.db", Error},
+		{"agent path is not core", "chat.db", "agents/bot/chat.db", Error},
+		{"known stores covered", "", "", "incomplete"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			app := goodApp()
@@ -145,7 +147,7 @@ func TestDeployStoresWithoutCatalog(t *testing.T) {
 			// notes is shared and precedes the local desk module. Its store is unknown.
 			deploy := strings.Replace(deskDeploy, "modules/notes/notes.db", "unrelated.db", 1)
 			if tc.omit != "" {
-				deploy = strings.Replace(deploy, "/"+tc.omit+",", "/other.db,", 1)
+				deploy = strings.Replace(deploy, "~/.local/share/surface/desk/"+tc.omit+",", tc.replacement+",", 1)
 			}
 			app["deploy.yaml"] = deploy
 			r := run(t, app)
