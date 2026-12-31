@@ -370,7 +370,9 @@ function AppsView({ win, desk, api }: ViewProps) {
               ...(["current", "behind", "incoherent", "unknown"] as const)
                 .filter((s) => counts[s])
                 .map((s) => `${counts[s]} ${s}`),
-              ...(["error", "incomplete", "warn"] as const).filter((s) => shapes[s]).map((s) => `shape: ${shapes[s]} ${s}`),
+              ...(["error", "incomplete", "warn"] as const)
+                .filter((s) => shapes[s])
+                .map((s) => `shape: ${shapes[s]} ${s}`),
               ...(inv.unmanaged?.length ? [`${inv.unmanaged.length} unmanaged`] : []),
               ...freshness(inv.generated_at, state, kept),
               ...(inv.line.proxy_latest && inv.line.proxy_latest !== inv.line.surface
