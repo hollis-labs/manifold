@@ -1,4 +1,4 @@
-// Package manifold is the Manifold App Manager's module: every Manifold app across the orgs,
+// Package manifold is the Manifold app inventory module: every Manifold app across the orgs,
 // what it pins and how far it is from the current Surface line, with CI, open pull requests
 // and its running instances. This slice is read-only.
 package manifold

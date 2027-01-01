@@ -1,8 +1,8 @@
 # Manifold
 
 Manifold supplies the framework CLI, generation, discovery, inventory and preview
-libraries. Apps and authoring hosts use these directly. No App Manager service
-or second control plane is required. Use `appreview.PreviewTools` to expose
+libraries. Apps and authoring hosts use these directly. No separate service
+or second control plane is required; the Fleet view in Manifold Studio reads the same inventory. Use `appreview.PreviewTools` to expose
 the same read-only preview to an embedded agent without registering another desk.
 
 The compatibility desk finds apps by `manifold.yaml` (preferred) or

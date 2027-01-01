@@ -19,7 +19,7 @@
 //     (Manifest.Kinds); a warning until the module move lands.
 //
 // The checks read a repository through Repo, so the same code runs on a checkout (the CLI, CI)
-// and on files read over the GitHub API (the App Manager's inventory). Only generated.current
+// and on files read over the GitHub API (the app inventory). Only generated.current
 // needs a checkout and the Go toolchain.
 package conformance
 
