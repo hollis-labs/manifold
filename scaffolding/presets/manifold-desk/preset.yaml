@@ -1,6 +1,6 @@
 folio_version: "0.1"
 id: manifold-desk
-version: 0.2.0
+version: 0.3.0
 description: A Manifold-composed desk with an app-owned starter, identity and explicit optional collection modules
 author: hollis-labs
 license: MIT
@@ -31,7 +31,7 @@ inputs:
     description: How a person reads the app's name (default from repo_name)
   - name: surface_version
     type: string
-    default: "0.32.0"
+    default: "0.42.0"
     pattern: "^[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z]+([.-][0-9A-Za-z]+)*)?$"
     description: The Surface release. The registry is read at the tag v<this>; @hollis-labs/surface-* and github.com/hollis-labs/surface are pinned to it exactly
   - name: github_owner
@@ -57,7 +57,7 @@ inputs:
     description: Exact published Manifold CLI version supporting modules.sources; no inferred or future release
   - name: collection_version
     type: string
-    default: "v0.3.0"
+    default: "v0.13.0"
     pattern: '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'
     description: Exact collection release, used only when shared_modules is nonempty
   - name: shared_modules

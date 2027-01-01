@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## [0.2.0] - 2027-01-01
+
+- Refresh the maintained desk to Surface v0.42.0 and optional collection v0.13.0.
+  Keep the CLI in its own graph and hydrate its checksums during setup for inspection.
+
 - Resolve desk tools together so setup preserves newer compatible Surface and
   collection selections. Run Manifold conformance during the generated desk's
   `make check` so Go and web version drift fails the build.

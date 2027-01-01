@@ -14,7 +14,7 @@ setup: tools runtime-deps
 	$(MAKE) app-deps
 
 tools:
-	cd tools && GOWORK=off go mod tidy
+	cd tools && GOWORK=off go mod tidy && GOWORK=off go mod download all
 
 # Resolve both tools from the app graph before main.go exists. A second go get
 # at a fixed Substrate version can silently downgrade Surface and the collection.

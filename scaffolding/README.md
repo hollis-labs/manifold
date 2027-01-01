@@ -47,8 +47,8 @@ own app can upgrade independently of the pack’s preserved defaults.
 `manifold-desk` starts with one app-owned module, identity enabled, and `start` as
 home. It has no implicit shared/core module set. `shared_modules=notes` (or other
 explicit comma-separated collection IDs) declares `modules.sources` and pins
-`github.com/hollis-labs/manifold-modules` at its real v0.3.0 release. The default
-Surface Go/npm/registry line is v0.32.0. The app and selected collection determine
+`github.com/hollis-labs/manifold-modules` at v0.13.0. The default
+Surface Go/npm/registry line is v0.42.0. The app and selected collection determine
 module/menu composition and installed registry requirements; the starter adds
 theme/card/text. The app-owned module example does not require a collection or
 SDK edit. No provider/service is needed for setup, local tools or notes.
@@ -81,7 +81,7 @@ scopes (including MCP), then stops, archives and restores identity and app data.
 It requires npm/network and an actual compatible CLI release:
 
 ```sh
-FOLIO_MANIFOLD_ACCEPTANCE=1 FOLIO_MANIFOLD_VERSION=v0.1.0 \
+FOLIO_MANIFOLD_ACCEPTANCE=1 FOLIO_MANIFOLD_VERSION=v0.4.2 \
   FOLIO_GO_VERSION="$SUBSTRATE_BOM_GO_FLOOR" \
   go test -run TestManifoldDeskAcceptance -count=1 -v .
 ```
@@ -106,7 +106,7 @@ artifacts. Run the public source/history scan before release.
 
 1. Folio v0.1.0 is published, and this pack now imports/requires that exact
    destination release. There is no source-Folio replacement or workspace.
-2. Review/merge the candidate, run CI and publish `scaffolding/v0.1.0` from the
+2. Review/merge the candidate, run CI and publish `scaffolding/v0.2.0` from the
    verified main commit. Confirm public proxy/checksum readback from a fresh
    consumer and rerun the tagged pack with the released Folio/CLI/SDK/collection.
    Until that readback, these checks prove a candidate pack, not a published pack.
@@ -114,7 +114,7 @@ artifacts. Run the public source/history scan before release.
    `manifold-desk` without a legacy Surface-default override or synthetic
    `surface.yaml`, and updates generated versions and reproduction commands.
    Root supplies the floor through its selected Substrate BOM reader. The already
-   published Manifold CLI v0.1.0 is the preset's tested explicit tool input;
+   published Manifold CLI v0.4.2 is the preset's tested explicit tool input;
    root factory adoption and its subsequent release are separate.
 4. Prove a fresh root-CLI-created app using only released artifacts before
    claiming the new-app milestone. Existing apps do not wait for this lane.
