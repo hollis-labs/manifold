@@ -134,6 +134,16 @@ func checkAddr(v string) error {
 	return nil
 }
 
+// PreviewLine describes a possible alignment against one observed commit. It works
+// with both manifest generations and grants no authority to edit or apply a plan.
+// Callers that write must still go through Normalize and the normal plan checks.
+func PreviewLine(app inventory.App, line inventory.Line) (Change, error) {
+	if app.HeadSHA == "" || (app.Kind != "" && app.Kind != inventory.KindApp) {
+		return Change{}, badf("choose an application with a known source revision")
+	}
+	return normalizeLine(app, line, Change{Kind: KindSetLine})
+}
+
 // normalizeLine fills set_line's defaults and refuses a downgrade of any pin.
 func normalizeLine(app inventory.App, line inventory.Line, c Change) (Change, error) {
 	n := Change{Kind: KindSetLine, Surface: strings.TrimSpace(c.Surface), Substrate: strings.TrimSpace(c.Substrate)}
