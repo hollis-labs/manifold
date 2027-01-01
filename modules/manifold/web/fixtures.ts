@@ -421,7 +421,7 @@ function runningPlan(): Plan {
     base_sha: "63e1f438044ab3d4118293dac02281b8fb42f6f4",
     changes: [
       { kind: "add_module", module: "notes" },
-      { kind: "set_field", field: "title", value: "Manifold, the App Manager" },
+      { kind: "set_field", field: "title", value: "Manifold" },
     ],
     status: "running",
     steps: [

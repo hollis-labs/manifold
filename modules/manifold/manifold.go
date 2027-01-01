@@ -1,4 +1,4 @@
-// Package manifold is the Manifold App Manager's module: every Manifold app across the orgs,
+// Package manifold is the Manifold app inventory module: every Manifold app across the orgs,
 // what it pins and how far it is from the current Surface line, with CI, open pull requests
 // and its running instances. This slice is read-only.
 package manifold
@@ -115,7 +115,7 @@ func (m *mod) Manifest() module.Manifest {
 				Description: "One Manifold app in full: its manifest (title, addr, modules and where each comes from), every Surface pin with its file, Substrate, " +
 					"drift with notes, its shape (each manifold check finding with its id, severity and message, and the checks not run in the inventory), " +
 					"deploy.yaml targets, CI, open pull requests and each running instance's /api/version (revision, modified, Surface versions, theme hash). " +
-					"app is an app id (basalisk), a repository (hollis-skunkworks/basalisk or basalisk) or an inventory key.",
+					"app is an app id (exo), a repository (hollis-labs/exo or exo) or an inventory key.",
 				Input:    json.RawMessage(`{"type":"object","required":["app"],"properties":{"app":{"type":"string","description":"App id, repository (owner/name or name) or key."},"refresh":{"type":"boolean"}}}`),
 				Describe: func(in json.RawMessage) string { return "Show a Manifold app: " + appArg(in) },
 				Run: func(ctx context.Context, _ module.Host, in json.RawMessage) (any, error) {
