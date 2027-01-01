@@ -68,6 +68,10 @@ func listPresets(cat fs.FS) ([]Preset, error) {
 				switch in.Name {
 				case "go_version":
 					i.Default = GoFloor
+				case "surface_version":
+					i.Default = SurfaceVersion
+				case "collection_version":
+					i.Default = CollectionVersion
 				case "manifold_version":
 					i.Default = GeneratorVersion
 				}
