@@ -7,15 +7,16 @@
  *   @import "<this file>";
  *
  * Colour comes from a palette (applyPalette from @hollis-labs/surface-theme): Surface Dark and
- * Surface Light are the two shipped themes (neutral surfaces, no accent hue; colour is for state
- * only), with stated surface steps (--p-desk, --p-card, --p-popover, --p-well, --p-border,
- * --p-hover). Legacy 13-colour palettes (Omarchy colors.toml, base16, pywal) continue to work by
- * deriving their surface steps from --p-bg, --p-fg and --p-accent.
+ * Surface Light (the Mint look) are the default themes, Signal (purple) is the second look, each with
+ * stated surface steps (--p-desk, --p-card, --p-popover, --p-well, --p-border, --p-hover). Graphite
+ * (the previous default) and the legacy 13-colour palettes (Omarchy colors.toml, base16, pywal)
+ * continue to work by id, deriving their surface steps from --p-bg, --p-fg and --p-accent. The roles
+ * every palette shares (type scale, radius, control size, focus edge) are values here.
  *
  * Light and dark are stated explicitly via .light / .dark on the element (from the palette's mode),
  * never inferred from the absence of .dark.
  *
- * The feel is a few more properties: --radius (8/6/5 corners), --type-ui (sans chrome by default),
+ * The feel is a few more properties: --radius (10/7/5 corners), --type-ui (sans chrome by default),
  * --type-body, --type-mono, --glow (focus ring for non-text controls), --focus-line (thin border
  * focus for text fields) and --window-gap. data-type="mono" sets everything in the mono font.
  *
@@ -34,6 +35,39 @@
 
 @theme inline {
     --font-heading: var(--type-ui);
+    /* Illustrated reading views. Cover sizes follow the reading pane. */
+    --text-masthead: var(--sd-masthead-size, var(--type-title-size));
+    --text-cover: var(--sd-cover-size, var(--type-heading-size));
+    --text-cover-sm: var(--sd-cover-sm-size, var(--type-heading-size));
+    --text-feature: var(--sd-feature-size, var(--type-heading-size));
+    --text-banner: var(--sd-banner-size, var(--type-title-size));
+    --text-tile: var(--sd-tile-size, var(--type-title-size));
+    --text-collection: var(--sd-collection-size, var(--type-title-size));
+    --text-intro: var(--sd-intro-size, var(--type-body-size));
+    --text-caption: var(--sd-caption-size, var(--type-meta-size));
+    --text-listing: var(--type-chrome-size);
+    --text-intro-md: var(--sd-intro-md-size, var(--type-body-size));
+    --text-intro-lg: var(--sd-intro-lg-size, var(--type-title-size));
+    --text-dashboard-brand: var(--sd-brand-size, var(--type-title-size));
+    --text-dashboard-brand--line-height: var(--text-lg--line-height);
+    --text-dashboard-brand-lg: var(--sd-brand-lg-size, var(--type-heading-size));
+    --text-dashboard-brand-lg--line-height: var(--text-xl--line-height);
+    --leading-cover: 1.08;
+    --leading-caption: 1.35;
+    --leading-listing: 1.3;
+    --leading-feature: normal;
+    --leading-intro: 1.4;
+    --tracking-caption: .12em;
+    --tracking-cover: -.01em;
+    --tracking-masthead: -.03em;
+    --tracking-tile: .015em;
+    --tracking-collection: -.026em;
+    --font-display: var(--type-display-family);
+    --font-editorial: var(--type-editorial-family);
+    --color-on-image: #fffbea;
+    --color-image-scrim: #0b1715;
+    --color-copy: var(--sd-copy);
+    --color-plot-border: var(--sd-plot-border);
     --font-sans: var(--type-body);
     --font-mono: var(--type-mono);
     --color-desk: var(--desk);
@@ -43,8 +77,31 @@
     --color-border-raised: var(--border-raised);
     --color-focus-line: var(--focus-line);
     --color-link: var(--link);
+    /* Cite kind colours: the family's (data-cite-family) where the palette states kind roles, else the neutral
+       token named second, so a palette without them draws exactly as before. */
+    --color-cite-fg: var(--cite-fg, var(--foreground));
+    --color-cite-icon: var(--cite-fg, var(--primary));
+    --color-cite-tint: var(--cite-tint, var(--accent));
+    --color-cite-tint-strong: var(--cite-tint-strong, var(--accent));
+    --color-cite-edge: var(--cite-edge, var(--border));
+    --color-cite-edge-strong: var(--cite-edge-strong, var(--primary));
+    /* A path chip is unfilled and a shade quieter where the palette has no kind roles (as before). */
+    --color-cite-path-tint: var(--cite-tint, transparent);
+    --color-cite-path-fg: var(--cite-fg, color-mix(in oklab, var(--foreground) 85%, transparent));
+    --color-cite-link: var(--kind-link, var(--primary));
+    --color-cite-link-line: var(--cite-link-line, transparent);
+    /* Highlighted code, by token role: the same hues Markdown's highlight.js colours use. */
+    --color-code-keyword: var(--p-magenta);
+    --color-code-string: var(--success);
+    --color-code-number: var(--warning);
+    --color-code-comment: var(--muted-foreground);
+    --color-code-function: var(--info);
+    --color-code-type: var(--p-cyan);
+    --color-code-mark: color-mix(in srgb, var(--kind-knowledge, var(--warning)) 14%, transparent);
+    --color-code-mark-edge: var(--kind-knowledge, var(--warning));
     --color-primary-fill: var(--primary-fill);
     --color-primary-fill-foreground: var(--primary-fill-foreground);
+    --color-primary-ink: var(--primary-ink);
     --color-sidebar-ring: var(--sidebar-ring);
     --color-success: var(--success);
     --color-warning: var(--warning);
@@ -82,7 +139,7 @@
     --color-foreground: var(--foreground);
     --color-background: var(--background);
     --radius-sm: 5px;
-    --radius-md: 6px;
+    --radius-md: var(--sd-control-radius, 6px);
     --radius-lg: var(--radius);
     --radius-xl: calc(var(--radius) * 1.25);
     --radius-2xl: calc(var(--radius) * 1.5);
@@ -90,20 +147,20 @@
     --radius-4xl: calc(var(--radius) * 2);
 }
 
-/* The default palette: Surface Dark (neutral dark, graphite accent, state colours only). */
+/* The default palette: Surface Dark (Mint, dark). */
 :root {
-    --p-bg: #111214;
-    --p-fg: #e8e8ea;
-    --p-muted: #a8a9ad;
-    --p-accent: #d6d7da;
-    --p-accent-2: #7ba9d8;
-    --p-selection: #2d2e33;
-    --p-red: #e5766b;
-    --p-green: #6fc38c;
-    --p-yellow: #d8ad58;
-    --p-blue: #7ba9d8;
-    --p-magenta: #c38eb3;
-    --p-cyan: #7ba9d8;
+    --p-bg: #13161c;
+    --p-fg: #eef0f5;
+    --p-muted: #a0a7b7;
+    --p-accent: #67dfbf;
+    --p-accent-2: #bc9afa;
+    --p-selection: #1e3031;
+    --p-red: #ff8b82;
+    --p-green: #7fd499;
+    --p-yellow: #f8be72;
+    --p-blue: #88b7ff;
+    --p-magenta: #f398b9;
+    --p-cyan: #5ef3cd;
     --p-orange: color-mix(in oklab, var(--p-red), var(--p-yellow));
 }
 
@@ -120,19 +177,36 @@
     --p-primary-fill: initial;
     --p-primary-fill-fg: initial;
     --p-link: initial;
+    --p-muted-fg: initial;
+    --p-agent-1: initial;
+    --p-agent-2: initial;
+    --p-kind-ref: initial;
+    --p-kind-task: initial;
+    --p-kind-forge: initial;
+    --p-kind-file: initial;
+    --p-kind-knowledge: initial;
+    --p-kind-agent: initial;
 }
 
-/* The feel: 8/6/5 corners, sans chrome by default, mono for identifiers/code/figures. */
+/* The feel: 10/7/5 corners, sans chrome by default, mono for identifiers/code/figures. */
 :root {
-    --radius: 0.5rem;
+    --radius: 10px;
+    --sd-control-radius: 7px;
+    --sd-duration: 140ms;
+    --sd-column-max: 340px;
+    --sd-gap: 12px;
+    --sd-inset: 20px;
+    --sd-control-height: 36px;
+    --sd-companion: var(--p-accent-2);
     --type-mono: "CaskaydiaMono Nerd Font", "JetBrainsMono Nerd Font", "JetBrains Mono", "Cascadia Code", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     --type-body: "Inter Variable", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
     --type-ui: var(--type-body);
+    --sd-spark: #fff;
     --window-gap: 6px;
     --size-desk-bar: 32px;
     --size-view-header: 40px;
     --size-foot-line: 2rem;
-    --reading-measure: 72ch;
+    --reading-measure: 68ch;
     --card-col-min: 320px;
 }
 [data-type="mono"] {
@@ -142,15 +216,18 @@
 
 /* Bare :root (before applyPalette runs) starts with Surface Dark's stated surfaces. */
 :root:not([data-palette]) {
-    --p-desk: #0b0b0c;
-    --p-card: #17181a;
-    --p-popover: #1c1d20;
-    --p-well: #0d0e0f;
-    --p-border: rgb(232 232 234 / 0.09);
-    --p-hover: #232428;
-    --p-primary-fill: #ececee;
-    --p-primary-fill-fg: #111214;
-    --p-link: #7ba9d8;
+    --p-desk: #0f1116;
+    --p-card: #191c22;
+    --p-popover: #1e222a;
+    --p-well: #14171d;
+    --p-border: #2c3039;
+    --p-hover: #292e38;
+    --p-primary-fill: #67dfbf;
+    --p-primary-fill-fg: #072d25;
+    --p-link: #88b7ff;
+    --p-muted-fg: #a0a7b7;
+    --p-agent-1: #5ef3cd;
+    --p-agent-2: #b78aff;
 }
 
 /* Dark mode token derivation (default and explicit .dark). Uses stated --p-* surface steps when
@@ -168,24 +245,35 @@
     --popover-foreground: var(--p-fg);
     --well: var(--p-well, color-mix(in oklab, var(--p-bg), black 22%));
     --primary: var(--p-accent);
-    --primary-foreground: var(--p-bg);
+    --primary-foreground: var(--p-primary-fill-fg, var(--p-bg));
     --primary-fill: var(--p-primary-fill, var(--p-accent));
     --primary-fill-foreground: var(--p-primary-fill-fg, var(--p-bg));
+    --primary-ink: var(--p-accent);
     --link: var(--p-link, var(--p-blue));
+    /* Reference kind families, stated by the palette or not at all: unset, they leave every chip, link and
+       card neutral (as before), so only a palette that opts in changes. --kind-link is the link colour, but
+       only in a palette that states kinds (a 100% mix that is invalid without --p-kind-ref). */
+    --kind-ref: var(--p-kind-ref);
+    --kind-task: var(--p-kind-task);
+    --kind-forge: var(--p-kind-forge);
+    --kind-file: var(--p-kind-file);
+    --kind-knowledge: var(--p-kind-knowledge);
+    --kind-agent: var(--p-kind-agent);
+    --kind-link: color-mix(in srgb, var(--link) 100%, var(--p-kind-ref));
     --secondary: color-mix(in oklab, var(--p-bg), var(--p-fg) 11.5%);
     --secondary-foreground: var(--p-fg);
     --muted: color-mix(in oklab, var(--p-bg), var(--p-fg) 7.5%);
-    --muted-foreground: color-mix(in oklab, var(--p-fg) 70%, var(--p-bg));
+    --muted-foreground: var(--p-muted-fg, color-mix(in oklab, var(--p-fg) 70%, var(--p-bg)));
     --accent: var(--p-hover, color-mix(in oklab, var(--p-bg), var(--p-accent) 15%));
     --accent-foreground: var(--p-fg);
     --destructive: var(--p-red);
     --border: var(--p-border, color-mix(in oklab, var(--p-fg) 14%, transparent));
-    --border-raised: color-mix(in oklab, var(--p-fg) 20%, transparent);
+    --border-raised: color-mix(in srgb, var(--p-fg) 8%, var(--border));
     --border-focus: color-mix(in oklab, var(--primary) 50%, var(--border));
-    --input: color-mix(in oklab, var(--p-fg) 16%, transparent);
-    --control: color-mix(in oklab, var(--input) 30%, transparent);
+    --input: color-mix(in srgb, var(--foreground) 40%, var(--card));
+    --control: var(--well);
     --placeholder: color-mix(in oklab, var(--p-fg) 8%, transparent);
-    --focus-line: color-mix(in oklab, var(--p-fg) 62%, transparent);
+    --focus-line: var(--p-accent);
     --ring: var(--p-accent);
     --chart-1: var(--p-blue);
     --chart-2: var(--p-yellow);
@@ -204,12 +292,15 @@
     --warning: var(--p-yellow);
     --info: var(--p-blue);
     --attention: var(--p-magenta);
+    --sd-agent-1: var(--p-agent-1, var(--p-accent));
+    --sd-agent-2: var(--p-agent-2, var(--p-accent));
+    --sd-body-ink: color-mix(in srgb, var(--p-fg) 88%, var(--p-bg));
     --selection: var(--p-selection, color-mix(in oklab, var(--p-bg), var(--p-fg) 14%));
     --scrim: rgb(0 0 0 / 0.40);
     --shadow-surface-none: none;
-    --shadow-surface-popover: 0 4px 12px rgb(0 0 0 / 0.24);
+    --shadow-surface-popover: 0 8px 28px #0005;
     --shadow-surface-overlay: 0 12px 32px rgb(0 0 0 / 0.32);
-    --glow: 0 0 0 1px color-mix(in oklab, var(--primary) 75%, transparent), 0 0 0 3px color-mix(in oklab, var(--primary) 22%, transparent);
+    --glow: 0 0 0 1px var(--primary);
 }
 
 /* Light mode token derivation (explicit .light from the palette's mode, never inferred from :not(.dark)). */
@@ -225,24 +316,35 @@
     --popover-foreground: var(--p-fg);
     --well: var(--p-well, color-mix(in oklab, var(--p-bg), var(--p-fg) 5%));
     --primary: var(--p-accent);
-    --primary-foreground: var(--p-bg);
+    --primary-foreground: var(--p-primary-fill-fg, var(--p-bg));
     --primary-fill: var(--p-primary-fill, var(--p-fg));
     --primary-fill-foreground: var(--p-primary-fill-fg, #ffffff);
+    --primary-ink: color-mix(in oklab, var(--p-accent) 68%, var(--p-fg));
     --link: var(--p-link, var(--p-blue));
+    /* Reference kind families, stated by the palette or not at all: unset, they leave every chip, link and
+       card neutral (as before), so only a palette that opts in changes. --kind-link is the link colour, but
+       only in a palette that states kinds (a 100% mix that is invalid without --p-kind-ref). */
+    --kind-ref: var(--p-kind-ref);
+    --kind-task: var(--p-kind-task);
+    --kind-forge: var(--p-kind-forge);
+    --kind-file: var(--p-kind-file);
+    --kind-knowledge: var(--p-kind-knowledge);
+    --kind-agent: var(--p-kind-agent);
+    --kind-link: color-mix(in srgb, var(--link) 100%, var(--p-kind-ref));
     --secondary: color-mix(in oklab, var(--p-bg), var(--p-fg) 8%);
     --secondary-foreground: var(--p-fg);
     --muted: color-mix(in oklab, var(--p-bg), var(--p-fg) 4.5%);
-    --muted-foreground: color-mix(in oklab, var(--p-fg) 66%, var(--p-bg));
+    --muted-foreground: var(--p-muted-fg, color-mix(in oklab, var(--p-fg) 66%, var(--p-bg)));
     --accent: var(--p-hover, color-mix(in oklab, var(--p-bg), var(--p-fg) 6%));
     --accent-foreground: var(--p-fg);
     --destructive: var(--p-red);
     --border: var(--p-border, color-mix(in oklab, var(--p-fg) 10%, transparent));
-    --border-raised: color-mix(in oklab, var(--p-fg) 18%, transparent);
+    --border-raised: color-mix(in srgb, var(--p-fg) 9%, var(--border));
     --border-focus: color-mix(in oklab, var(--primary) 50%, var(--border));
-    --input: color-mix(in oklab, var(--p-fg) 20%, transparent);
-    --control: transparent;
+    --input: color-mix(in srgb, var(--foreground) 52%, var(--card));
+    --control: var(--background);
     --placeholder: color-mix(in oklab, var(--p-fg) 8%, transparent);
-    --focus-line: color-mix(in oklab, var(--p-fg) 62%, transparent);
+    --focus-line: var(--p-accent);
     --ring: var(--p-accent);
     --chart-1: var(--p-blue);
     --chart-2: var(--p-yellow);
@@ -261,17 +363,243 @@
     --warning: var(--p-yellow);
     --info: var(--p-blue);
     --attention: var(--p-magenta);
+    --sd-agent-1: var(--p-agent-1, var(--p-accent));
+    --sd-agent-2: var(--p-agent-2, var(--p-accent));
+    --sd-body-ink: color-mix(in srgb, var(--p-fg) 90%, var(--p-bg));
     --selection: var(--p-selection, color-mix(in oklab, var(--p-bg), var(--p-fg) 12%));
     --scrim: rgb(20 22 26 / 0.28);
     --shadow-surface-none: none;
-    --shadow-surface-popover: 0 1px 2px rgb(20 22 26 / 0.06), 0 6px 16px rgb(20 22 26 / 0.10);
+    --shadow-surface-popover: 0 8px 28px #1c294620;
     --shadow-surface-overlay: 0 2px 6px rgb(20 22 26 / 0.06), 0 16px 40px rgb(20 22 26 / 0.16);
-    --glow: 0 0 0 1px var(--primary), 0 0 0 4px color-mix(in oklab, var(--primary) 22%, transparent);
+    --glow: 0 0 0 1px var(--primary);
+}
+
+/* Replace utility rings only on controls with their own focus edge.
+   Leave borderless targets alone. Every Button counts, whatever slot a trigger gives it. */
+:is(
+    [data-slot="button"], [class~="group/button"], [data-slot="select-trigger"], [data-slot="checkbox"],
+    [data-slot="switch"], [data-slot="toggle"][data-variant="outline"], [class~="group/toggle"][data-variant="outline"],
+    [data-slot="grouped-request-why"]
+):focus-visible {
+    border-color: var(--focus-line);
+    box-shadow: none;
+
+    /* A checked control already has an accent edge. Draw focus inside it
+       in the contrasting ink, leaving the outer border and hit area intact. */
+    &:is([data-slot="checkbox"], [data-slot="switch"])[data-checked] {
+        outline: 1px solid var(--primary-foreground);
+        outline-offset: -2px;
+
+        @media (forced-colors: active) {
+            outline-color: CanvasText;
+            outline-offset: -3px;
+        }
+    }
+}
+
+/* Controls with no border of their own (a toggle, a group item, a tool row) draw focus as a thin ring in the
+   focus colour just outside the edge, in place of the half-strength three-pixel halo, which reads under 3:1 on
+   a light surface. A scroll area's viewport has no room outside it, so its ring is drawn just inside. */
+:is(
+    [data-slot="toggle"]:not([data-variant="outline"]), [class~="group/toggle"]:not([data-variant="outline"]),
+    [data-slot="toggle-group-item"], [data-slot="tool-header"]
+):focus-visible {
+    box-shadow: none;
+    outline: 1px solid var(--focus-line);
+    outline-offset: 1px;
+
+    @media (forced-colors: active) {
+        outline: 2px solid CanvasText;
+        outline-offset: 2px;
+    }
+}
+[data-slot="scroll-area-viewport"]:focus-visible {
+    box-shadow: none;
+    outline: 1px solid var(--focus-line);
+    outline-offset: -1px;
+
+    @media (forced-colors: active) {
+        outline: 2px solid CanvasText;
+        outline-offset: -2px;
+    }
+}
+
+/* A hover-reveal action (a Button faded to nothing until its row is hovered) must not stay invisible while it has
+   keyboard focus; a disabled one keeps its dimming. */
+:is([class~="group/button"], [class~="group/toggle"]):focus-visible:not([disabled], [aria-disabled="true"], [data-disabled]) {
+    opacity: 1;
+}
+
+/* A filled button's focus border is the colour of its fill, so the border alone cannot be seen. Set a thin
+   ring in the focus colour off from it by a gap. */
+[class~="group/button"][data-variant="default"]:focus-visible {
+    border-color: transparent;
+    outline: 1px solid var(--focus-line);
+    outline-offset: 2px;
+
+    @media (forced-colors: active) {
+        outline: 2px solid CanvasText;
+    }
+}
+
+/* A checked choice tile's border is already the accent, the focus colour: set a thin ring off it by a gap. */
+[class~="group/button"][data-variant="choice"][aria-checked="true"]:focus-visible {
+    outline: 1px solid var(--focus-line);
+    outline-offset: 2px;
+
+    @media (forced-colors: active) {
+        outline: 2px solid CanvasText;
+    }
+}
+
+/* In forced colors the track and thumb otherwise share the canvas color.
+   Keep focus visible in both positions, with a gap around the thumb. */
+[data-slot="switch"][data-unchecked]:focus-visible {
+    @media (forced-colors: active) {
+        outline: 1px solid CanvasText;
+        outline-offset: -3px;
+    }
+}
+[data-slot="switch"] > [data-slot="switch-thumb"] {
+    @media (forced-colors: active) {
+        background-color: CanvasText;
+        border: 2px solid Canvas;
+    }
+}
+
+/* Forced colors drop box shadows and replace colours, so a focus edge drawn as a border colour or a ring cannot
+   be told apart from the resting control. Draw keyboard focus on every control as a system-colour
+   outline in a gap outside the edge. The checked checkbox and switch rules above are more specific and keep
+   their inner outline. */
+:is(
+    [data-slot="button"], [class~="group/button"], [data-slot="select-trigger"], [data-slot="checkbox"], [data-slot="switch"],
+    [data-slot="toggle"], [class~="group/toggle"], [data-slot="toggle-group-item"], [data-slot="cite-chip"], [data-slot="input"],
+    [data-slot="textarea"], [data-slot="dropdown-menu-trigger"], [data-slot="tabs-trigger"],
+    [data-slot="grouped-request-why"], input[type="radio"]
+):focus-visible {
+    @media (forced-colors: active) {
+        outline: 2px solid CanvasText;
+        outline-offset: 2px;
+    }
+}
+
+/* Forced colours replace every colour and drop fills and shadows, so a state drawn only as a colour or a fill
+   disappears. Mark each by shape or by the system colours instead: a heavier edge for a pressed, selected or
+   current control, an underline for the selected tab, a system fill for a bar, a dot and a meter segment, and an
+   edge for a track, an avatar and a placeholder. Normal colours are untouched. */
+@media (forced-colors: active) {
+    :is([data-slot="toggle"], [class~="group/toggle"], [data-slot="toggle-group-item"]):is(
+        [data-pressed], [aria-pressed="true"], [data-on="true"]
+    ),
+    /* BarButton renders a Button (it carries no slot of its own) and marks its on state with data-on. */
+    [class~="group/button"][data-on="true"] {
+        border: 2px solid CanvasText;
+    }
+    [data-slot="tabs-trigger"][data-active],
+    [data-slot="lane-tabs"] [data-active],
+    [data-slot="lane-tabs"] [aria-selected="true"] {
+        text-decoration: underline;
+        text-decoration-thickness: 2px;
+        text-underline-offset: 5px;
+    }
+    :is([data-slot="item"], [data-slot="navigation-row"]):is([aria-pressed="true"], [aria-current]:not([aria-current="false"])),
+    [data-slot="card"][data-selected="true"],
+    [class~="group/button"]:is([aria-checked="true"], [aria-pressed="true"]) {
+        border: 2px solid Highlight;
+    }
+    /* Rows, lane tabs, timeline toggles and scrollable panels draw focus as a border colour, a ring or nothing, all
+       of which forced colours drop, and a selected or current row sets its own edge just above. Draw a system
+       outline just outside, after those rules, so focus shows on a selected row too. */
+    :is(
+        [data-slot="item"], [data-slot="navigation-row"], [data-slot="lane-tab"], [data-slot="timeline-toggle"],
+        [data-slot="tabs-content"], [data-slot="overlay-panel-body"]
+    ):focus-visible {
+        outline: 2px solid CanvasText;
+        outline-offset: 1px;
+    }
+    /* An input group draws focus as its own border colour (the field inside has no edge), and an inline edit as a
+       ring; draw the system outline around the group and the edit trigger. */
+    [data-slot="input-group"]:focus-within,
+    [class~="group/inline-edit"]:focus-visible {
+        outline: 2px solid CanvasText;
+        outline-offset: 2px;
+    }
+    /* The window tab strip clips anything drawn outside its buttons, so its focus outline is drawn inside. */
+    [data-slot="window-tabs"] [class~="group/button"]:focus-visible {
+        outline-offset: -2px;
+    }
+    /* Tailwind's outline-hidden keeps a transparent outline that forced colours draw, so every menu, select and
+       command item was outlined at rest and the highlighted one could not be told apart. Only the highlighted,
+       focused or selected item keeps it. */
+    [class~="outline-hidden"]:not(:focus, :focus-visible, [data-highlighted], [data-selected="true"], [data-popup-open]) {
+        outline: none;
+    }
+    [class~="outline-hidden"]:is(:focus, :focus-visible, [data-highlighted], [data-selected="true"], [data-popup-open]) {
+        outline: 2px solid CanvasText;
+        outline-offset: -2px;
+    }
+    /* Menu and select item icons set their own grey or error colour, which stays faint on the canvas. */
+    :is([role^="menuitem"], [data-slot$="-item"], [data-slot$="-sub-trigger"]) svg {
+        color: CanvasText;
+    }
+    [data-slot="progress-track"],
+    [data-slot="segmented-meter"] > [data-state="open"] {
+        border: 1px solid CanvasText;
+    }
+    [data-slot="progress-indicator"],
+    [data-slot="segmented-meter"] > [data-state="done"],
+    [data-slot="badge-dot"],
+    [data-slot="badge"][data-variant="bare"] {
+        background-color: Highlight;
+    }
+    [data-slot="segmented-meter"] > [data-state="hatched"] {
+        border: 1px dashed CanvasText;
+    }
+    [data-slot="avatar"],
+    [data-slot="avatar-group-count"] {
+        border: 1px solid CanvasText;
+    }
+    [data-slot="skeleton"] {
+        outline: 1px dashed GrayText;
+        outline-offset: -1px;
+    }
+    /* A field with no edge of its own (the document editor, the command input) shows only a caret; give keyboard
+       focus an inner edge. */
+    :is([data-slot="text-editor"], [data-slot="command-input"]):focus-visible {
+        outline: 2px solid CanvasText;
+        outline-offset: -2px;
+    }
+    /* A line drawn as a fill (a separator, a resizable handle) is drawn in a system colour. */
+    :is([data-slot="separator"], [data-slot$="-separator"], [data-slot="resizable-handle"]) {
+        background-color: GrayText;
+    }
+    /* An invalid field is told from a valid one by a heavier edge, not the error colour. */
+    :is([data-slot="input"], [data-slot="textarea"], [data-slot="select-trigger"], [data-slot="checkbox"], [data-slot="switch"])[aria-invalid="true"] {
+        border-width: 2px;
+    }
+}
+
+/* Density: regular is the base; compact and roomy are stated on a boundary, and regular states the base again
+   so a regular boundary nested in another density returns to it. */
+[data-density="regular"] {
+    --sd-gap: 12px;
+    --sd-inset: 20px;
+    --sd-control-height: 36px;
+}
+[data-density="compact"] {
+    --sd-gap: 8px;
+    --sd-inset: 14px;
+    --sd-control-height: 30px;
+}
+[data-density="roomy"] {
+    --sd-gap: 16px;
+    --sd-inset: 26px;
+    --sd-control-height: 42px;
 }
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border outline-focus-line;
   }
   /* No scrollbars, vertical or horizontal, anywhere: everything still scrolls (wheel, trackpad,
      keys, touch), the bars are just not drawn. The browser's own bars and ScrollArea's. */
@@ -285,6 +613,7 @@
   }
   [data-slot="scroll-area-scrollbar"] {
     display: none;
+    opacity: 0;
   }
   /* The page itself never scrolls or rubber-bands: the app fills the viewport and every scroll
      happens inside a window or a panel. Without this a trackpad gesture over anything that has
@@ -367,43 +696,43 @@
   }
 }
 
-/* Approved semantic typography. Relative values preserve the owner's text scaling. */
+/* Semantic typography (Foundation). Relative values preserve the owner's text scaling. */
 :root {
-    --type-meta-size: 0.625rem;
-    --type-meta-leading: 0.875rem;
-    --type-meta-weight: 400;
+    --type-meta-size: 0.75rem;
+    --type-meta-leading: 1rem;
+    --type-meta-weight: 430;
     --type-meta-family: var(--type-ui);
-    --type-meta-tracking: 0;
-    --type-label-size: 0.6875rem;
-    --type-label-leading: 1rem;
-    --type-label-weight: 500;
+    --type-meta-tracking: -0.013em;
+    --type-label-size: 0.75rem;
+    --type-label-leading: 1.125rem;
+    --type-label-weight: 540;
     --type-label-family: var(--type-ui);
-    --type-label-tracking: 0;
-    --type-chrome-size: 0.75rem;
-    --type-chrome-leading: 1rem;
+    --type-label-tracking: -0.013em;
+    --type-chrome-size: 0.8125rem;
+    --type-chrome-leading: 1.125rem;
     --type-chrome-weight: 500;
     --type-chrome-family: var(--type-ui);
-    --type-chrome-tracking: 0;
-    --type-body-size: 0.8125rem;
-    --type-body-leading: 1.25rem;
+    --type-chrome-tracking: -0.013em;
+    --type-body-size: 0.875rem;
+    --type-body-leading: 1.3125rem;
     --type-body-weight: 400;
     --type-body-family: var(--type-body);
-    --type-body-tracking: 0;
-    --type-title-size: 0.9375rem;
-    --type-title-leading: 1.25rem;
+    --type-body-tracking: -0.013em;
+    --type-title-size: 1.0625rem;
+    --type-title-leading: 1.4375rem;
     --type-title-weight: 600;
     --type-title-family: var(--type-ui);
-    --type-title-tracking: 0;
-    --type-heading-size: 1.25rem;
-    --type-heading-leading: 1.75rem;
-    --type-heading-weight: 600;
+    --type-title-tracking: -0.022em;
+    --type-heading-size: 1.5rem;
+    --type-heading-leading: 1.9375rem;
+    --type-heading-weight: 620;
     --type-heading-family: var(--type-ui);
-    --type-heading-tracking: 0;
-    --type-reading-size: 0.9375rem;
-    --type-reading-leading: 1.5rem;
+    --type-heading-tracking: -0.035em;
+    --type-reading-size: 1rem;
+    --type-reading-leading: 1.625rem;
     --type-reading-weight: 400;
     --type-reading-family: var(--type-body);
-    --type-reading-tracking: 0;
+    --type-reading-tracking: -0.013em;
     --type-eyebrow-weight: 600;
     --type-eyebrow-tracking: .08em;
 }
@@ -518,3 +847,218 @@
 }
 [data-slot="conversation-output"] pre { scrollbar-width: none; }
 [data-slot="conversation-output"] pre::-webkit-scrollbar { display: none; }
+
+/* Dashboard template and nearby actions share the same semantic surfaces.
+   Reset the finishes at each boundary, including a nested non-Parchment preview. */
+:root, [data-palette] {
+    --type-display-family: var(--type-heading-family);
+    --type-display-size: var(--type-heading-size);
+    --type-display-small: var(--type-heading-size);
+    --type-display-leading: 1.12;
+    --sd-metric-radius: .75rem;
+    --type-editorial-family: var(--type-body);
+    /* A nested preview inherits the selected scale only within its palette. */
+    --sd-masthead-size: initial;
+    --sd-cover-size: initial;
+    --sd-cover-sm-size: initial;
+    --sd-feature-size: initial;
+    --sd-banner-size: initial;
+    --sd-tile-size: initial;
+    --sd-collection-size: initial;
+    --sd-intro-size: initial;
+    --sd-caption-size: initial;
+    --sd-intro-md-size: initial;
+    --sd-intro-lg-size: initial;
+    --sd-brand-size: initial;
+    --sd-brand-lg-size: initial;
+    --sd-copy: var(--foreground);
+    --sd-dashboard-ground: var(--background);
+    --sd-lift: none;
+    --sd-plot-surface: var(--card);
+    --sd-plot-border: var(--border);
+    --sd-plot-bar: var(--primary);
+    --sd-header-surface: var(--card);
+    --sd-tile-accent: color-mix(in srgb, var(--p-magenta) 12%, var(--card));
+    --sd-tile-info: color-mix(in srgb, var(--p-blue) 12%, var(--card));
+    --sd-tile-success: color-mix(in srgb, var(--p-green) 12%, var(--card));
+    --sd-tile-warning: color-mix(in srgb, var(--p-yellow) 14%, var(--card));
+    --sd-tile-attention: color-mix(in srgb, var(--p-red) 12%, var(--card));
+}
+[data-palette="canopy"] {
+    --sd-masthead-size: 1.1875rem;
+    --sd-cover-size: clamp(2.75rem, 4.6cqw, 4.75rem);
+    --sd-cover-sm-size: 2.375rem;
+    --sd-feature-size: 2.75rem;
+    --sd-banner-size: 1.625rem;
+    --sd-tile-size: clamp(1.1875rem, 1.65vw, 1.5625rem);
+    --sd-collection-size: 1.3125rem;
+    --sd-intro-size: .9375rem;
+    --sd-caption-size: .6875rem;
+    --sd-intro-md-size: 1rem;
+    --sd-intro-lg-size: 1.125rem;
+}
+[data-palette="canopy"].dark {
+    --input: #39443d;
+    --control: var(--p-card);
+    --sd-copy: #d4d6cb;
+    --sidebar: var(--p-card);
+}
+[data-palette="canopy"]:not([data-type="mono"]) {
+    --type-display-family: Display, Impact, var(--type-ui);
+    --type-editorial-family: Georgia, "Times New Roman", serif;
+    --type-mono: Plex, ui-monospace, monospace;
+}
+[data-palette="parchment"] {
+    --type-display-size: 2rem;
+    --type-display-small: 1.6875rem;
+    --sd-brand-size: 1.125rem;
+    --sd-brand-lg-size: 1.25rem;
+    --sd-dashboard-ground: radial-gradient(ellipse at 97% 100%, #bdc4c24d, transparent 44%), radial-gradient(ellipse at 1% 78%, #fac18c33, transparent 44%), linear-gradient(118deg, #f6e6d6, #fcf4e9 52%, #f7e9d9);
+    --sd-lift: 0 1px 2px #6d47200b, 0 5px 12px -8px #87562929, inset 0 1px #ffffff85;
+    --sd-header-surface: #fff9eee8;
+    --sd-plot-surface: linear-gradient(118deg, #f0f4f4, #cfdee5);
+    --sd-plot-border: #bfced4;
+    --sd-plot-bar: linear-gradient(#4982a5, #285676);
+    --sd-tile-accent: linear-gradient(110deg, #f4e6f3, #d7c6e3);
+    --sd-tile-info: linear-gradient(124deg, #e0eef7, #bed6e8);
+    --sd-tile-success: linear-gradient(125deg, #e7ebd7, #bcdcd4);
+    --sd-tile-warning: linear-gradient(122deg, #ffebc9, #facd84);
+    --sd-tile-attention: linear-gradient(126deg, #ffe4d4, #f4bcb3);
+}
+[data-palette="parchment"]:not([data-type="mono"]) {
+    --type-heading-family: Georgia, "Times New Roman", serif;
+    --type-heading-weight: 500;
+}
+@utility bg-dashboard-ground { background: var(--sd-dashboard-ground); }
+@utility bg-tile-accent { background: var(--sd-tile-accent); }
+@utility bg-tile-info { background: var(--sd-tile-info); }
+@utility bg-tile-success { background: var(--sd-tile-success); }
+@utility bg-tile-warning { background: var(--sd-tile-warning); }
+@utility bg-tile-attention { background: var(--sd-tile-attention); }
+@utility bg-plot-surface { background: var(--sd-plot-surface); }
+@utility bg-plot-bar { background: var(--sd-plot-bar); }
+@utility bg-header-surface { background: var(--sd-header-surface); }
+@utility shadow-lift { box-shadow: var(--sd-lift); }
+@utility type-display {
+    font-family: var(--type-display-family);
+    font-weight: var(--type-heading-weight);
+    font-size: var(--type-display-size);
+    line-height: var(--type-display-leading);
+    letter-spacing: var(--type-heading-tracking);
+    @media (width < 40rem) { font-size: var(--type-display-small); }
+}
+.dashboard-metrics [data-surface-metric] {
+    padding-block: .875rem;
+    box-shadow: var(--sd-lift);
+    border-radius: var(--sd-metric-radius);
+}
+@media (width < 40rem) {
+    .dashboard-metrics [data-surface-metrics] { gap: .5rem; }
+    .dashboard-metrics [data-surface-metric] { padding-block: .9375rem; }
+}
+[data-surface-dashboard] {
+    display: grid;
+    align-items: start;
+    gap: clamp(1rem, 3vw, 3.75rem);
+    grid-template-columns: minmax(0, 1fr);
+}
+[data-surface-dashboard] > div {
+    display: grid;
+    min-width: 0;
+    gap: 1rem;
+}
+[data-surface-dashboard] > aside { min-width: 0; }
+@supports (container-type: inline-size) {
+    [data-surface-dashboard-host] { container-name: surface-dashboard-host; container-type: inline-size; }
+    @container surface-dashboard-host (min-width: 58rem) {
+        [data-surface-dashboard]:has(> aside) { grid-template-columns: minmax(0, 1.77fr) minmax(21rem, 1fr); }
+    }
+}
+[data-surface-metrics] {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+    gap: .75rem;
+}
+[data-nearby-presentation="tiles"] {
+    padding: .5rem;
+    border-radius: calc(var(--radius) * 1.5);
+    box-shadow: var(--shadow-surface-popover);
+    user-select: none;
+}
+[data-nearby-presentation="tiles"] fieldset {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 4.2rem), 1fr));
+    width: min(25rem, calc(100vw - 2.75rem));
+    max-width: 100%;
+    padding: 0;
+    gap: .3125rem;
+}
+[data-nearby-presentation="tiles"] [data-nearby-target],
+[data-surface-metric] {
+    display: flex;
+    flex-direction: column;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    gap: .375rem;
+    height: auto;
+    padding: 1rem;
+    align-items: start;
+    text-align: left;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    color: var(--foreground);
+    background: var(--sd-tile-info);
+}
+[data-nearby-presentation="tiles"] [data-nearby-target] {
+    align-items: center;
+    text-align: center;
+    padding: .375rem .125rem;
+    min-height: 4.875rem;
+}
+[data-nearby-presentation="tiles"] [data-nearby-target]:nth-child(4n+2),
+[data-surface-metric="success"] { background: var(--sd-tile-success); }
+[data-nearby-presentation="tiles"] [data-nearby-target]:nth-child(4n+3),
+[data-surface-metric="warning"] { background: var(--sd-tile-warning); }
+[data-nearby-presentation="tiles"] [data-nearby-target]:nth-child(4n),
+[data-surface-metric="attention"] { background: var(--sd-tile-attention); }
+[data-nearby-presentation="tiles"] [data-nearby-target] svg,
+[data-surface-metric] svg { height: 1.25rem; width: 1.25rem; }
+[data-nearby-presentation="tiles"] [data-highlighted],
+button[data-surface-metric]:is(:focus-visible,:hover) {
+    border-color: var(--p-accent);
+    box-shadow: inset 0 0 0 1px var(--p-accent);
+}
+@media (prefers-reduced-motion: no-preference) {
+    [data-nearby-presentation="tiles"] [data-nearby-target] span { transition: transform var(--sd-duration); }
+    [data-nearby-presentation="tiles"] [data-highlighted] span { transform: translateY(-2px) scale(1.12); }
+}
+
+/* Optional design canvas. The host chooses where the grid appears. */
+@utility bg-design-grid {
+    background-image:
+        repeating-linear-gradient(to right, color-mix(in srgb, var(--primary) 6%, transparent) 0 1px, transparent 1px 22px),
+        repeating-linear-gradient(to bottom, color-mix(in srgb, var(--primary) 6%, transparent) 0 1px, transparent 1px 22px);
+}
+
+/* Cite: a reference's kind family (data-cite-family on a chip, a card's tile, a media caption). Its colour
+   is the palette's --kind-<family>. In a palette without kind roles every --cite-* below is unset, and the
+   parts that use them fall back to their neutral look. Colour only on the reference: never a background
+   beyond its own light tint. */
+[data-cite-family] { --cite-kc: var(--kind-ref); }
+[data-cite-family="task"] { --cite-kc: var(--kind-task); }
+[data-cite-family="forge"] { --cite-kc: var(--kind-forge); }
+[data-cite-family="file"] { --cite-kc: var(--kind-file); }
+[data-cite-family="knowledge"] { --cite-kc: var(--kind-knowledge); }
+[data-cite-family="agent"] { --cite-kc: var(--kind-agent); }
+[data-cite-family] {
+    --cite-fg: var(--cite-kc);
+    --cite-tint: color-mix(in srgb, var(--cite-kc) 9%, transparent);
+    --cite-tint-strong: color-mix(in srgb, var(--cite-kc) 15%, transparent);
+    --cite-edge: color-mix(in srgb, var(--cite-kc) 30%, transparent);
+    --cite-edge-strong: color-mix(in srgb, var(--cite-kc) 60%, transparent);
+}
+/* A link, in a palette with kind roles: underlined in the link colour (unset otherwise). */
+:root, .dark, .light {
+    --cite-link-line: color-mix(in srgb, var(--kind-link) 45%, transparent);
+    --cite-link-decoration: underline 1px var(--cite-link-line);
+}

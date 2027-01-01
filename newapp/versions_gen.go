@@ -4,9 +4,10 @@ package newapp
 
 // The versions go.mod requires.
 const (
+	CollectionVersion  = "v0.13.0"                              // github.com/hollis-labs/manifold-modules
 	FolioVersion       = "v0.1.0"                               // github.com/hollis-labs/manifold/folio
-	SubstrateVersion   = "v0.1.1-0.20261212175403-70c58ddc26e8" // github.com/hollis-labs/substrate
-	SurfaceModVersion  = "v0.33.2"                              // github.com/hollis-labs/surface
-	SurfacePackVersion = "v0.1.2"                               // github.com/hollis-labs/manifold/scaffolding
+	SubstrateVersion   = "v0.1.1-0.20261218013911-42b45b498b3b" // github.com/hollis-labs/substrate
+	SurfaceModVersion  = "v0.42.0"                              // github.com/hollis-labs/surface
+	SurfacePackVersion = "v0.2.0"                               // github.com/hollis-labs/manifold/scaffolding
 	GoFloor            = "1.26.12"                              // selected Substrate BOM toolchain.go_floor
 )

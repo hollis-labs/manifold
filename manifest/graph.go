@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 )
@@ -107,6 +108,25 @@ func readGraph(ctx context.Context, root string, offline bool) ([]GraphModule, e
 	var stderr strings.Builder
 	c.Stderr = &stderr
 	raw, err := c.Output()
+	// The go on PATH can be an older launcher even when the exact compiler
+	// used to build this CLI is installed. Retain every offline restriction.
+	// Never select an executable from the inspected repository.
+	if offline && err != nil && strings.Contains(stderr.String(), "requires go >=") && os.Getenv("GOROOT") == "" {
+		if dir := runtime.GOROOT(); filepath.IsAbs(dir) {
+			tool := filepath.Join(dir, "bin", "go")
+			if runtime.GOOS == "windows" {
+				tool += ".exe"
+			}
+			if tool != c.Path {
+				if _, statErr := os.Stat(tool); statErr == nil {
+					retry := exec.CommandContext(ctx, tool, c.Args[1:]...)
+					stderr.Reset()
+					retry.Dir, retry.Env, retry.Stderr = c.Dir, c.Env, &stderr
+					raw, err = retry.Output()
+				}
+			}
+		}
+	}
 	if err != nil {
 		return nil, fmt.Errorf("inspect app's effective Go graph read-only (resolve dependency/pin or checksum requirements explicitly before retrying): %w: %s", err, strings.TrimSpace(stderr.String()))
 	}

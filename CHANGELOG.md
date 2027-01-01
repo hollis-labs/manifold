@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.5.0] - 2027-01-01
+
+- The maintained desk preview selects one compatible release and rejects conflicting overrides.
+  Use scaffolding v0.2.0 with Surface v0.42.0 and optional modules v0.13.0.
+- Discover competing local and shared module sources and missing web entries.
+  Hosts can preview a release change without opening a plan database.
+- Update the embedded catalog and bundled page to this release.
+
 ## [0.4.2] - 2026-12-31
 
 - Inventory checks deployment backups for core and local stores even when the selected module catalog is unavailable. Missing backups still produce errors. Without an error, the shape status is `incomplete` until the catalog can be checked.

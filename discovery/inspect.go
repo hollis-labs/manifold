@@ -138,7 +138,7 @@ func Inspect(ctx context.Context, root, file string) (*Report, error) {
 	}
 	if graphErr != nil {
 		r.note("runtime_graph", "unknown", "Effective app graph unavailable offline; declared requirements are not proof of effective selection.",
-			"From the app root, explicitly run GOWORK=off go mod download; resolve any readonly/checksum or toolchain diagnostics separately, then inspect again.")
+			"From the app root, explicitly run GOWORK=off go mod download all. Check GOTOOLCHAIN=local go version and retry with the selected Go bin directory on PATH.")
 	}
 	toolFile := filepath.Join(root, "tools", "go.mod")
 	if tf, err := readMod(toolFile); err == nil {

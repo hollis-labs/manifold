@@ -30,14 +30,10 @@ import (
 	"github.com/hollis-labs/manifold/folio/service"
 )
 
-//go:generate go run ../internal/modversions -gomod ../go.mod -pkg newapp -out versions_gen.go -bom-go-floor SurfaceModVersion=github.com/hollis-labs/surface SurfacePackVersion=github.com/hollis-labs/manifold/scaffolding FolioVersion=github.com/hollis-labs/manifold/folio SubstrateVersion=github.com/hollis-labs/substrate
+//go:generate go run ../internal/modversions -gomod ../go.mod -pkg newapp -out versions_gen.go -bom-go-floor CollectionVersion=github.com/hollis-labs/manifold-modules SurfaceModVersion=github.com/hollis-labs/surface SurfacePackVersion=github.com/hollis-labs/manifold/scaffolding FolioVersion=github.com/hollis-labs/manifold/folio SubstrateVersion=github.com/hollis-labs/substrate
 
 // SurfaceVersion is this producer's SDK release, not every preset's default.
 var SurfaceVersion = strings.TrimPrefix(SurfaceModVersion, "v")
-
-// GeneratorVersion is the published app CLI with source composition and agent discovery, independently
-// of the factory release. An explicit render input may select another release.
-const GeneratorVersion = "v0.3.0"
 
 // Limits.
 const (
@@ -110,6 +106,7 @@ type TreeSummary struct {
 
 // Preview is what a preset would produce.
 type Preview struct {
+	Release     *DeskRelease   `json:"release,omitempty"`
 	Preset      string         `json:"preset"`
 	Source      string         `json:"source"`
 	Version     string         `json:"version"`
@@ -221,6 +218,13 @@ func (e *Engine) Preview(ctx context.Context, req Request) (*Preview, error) {
 	if err != nil {
 		return nil, err
 	}
+	var release *DeskRelease
+	if p.ID == "manifold-desk" {
+		release, err = selectDesk(inputs)
+		if err != nil {
+			return nil, err
+		}
+	}
 	if warnings == nil {
 		warnings = []string{}
 	}
@@ -257,7 +261,7 @@ func (e *Engine) Preview(ctx context.Context, req Request) (*Preview, error) {
 	}
 
 	out := &Preview{
-		Preset: p.ID, Source: p.Source, Version: p.Version, Inputs: inputs,
+		Preset: p.ID, Source: p.Source, Version: p.Version, Inputs: inputs, Release: release,
 		Files: []File{}, Warnings: warnings, Errors: []string{}, Steps: []Step{},
 	}
 	if r.err != nil {

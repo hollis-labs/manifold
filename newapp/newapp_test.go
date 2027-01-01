@@ -570,3 +570,13 @@ func TestLegacyExplicitSDKChoice(t *testing.T) {
 	}
 	t.Fatal("missing selected SDK")
 }
+
+func TestDeskRejectsMixedReleaseBeforeRender(t *testing.T) {
+	e, _ := engine(t)
+	for name, value := range map[string]string{"surface_version": "0.1.0", "collection_version": "v0.1.0", "manifold_version": "v0.1.0", "go_version": "1.15.0"} {
+		p, err := e.Preview(context.Background(), Request{Preset: "manifold-desk", Inputs: map[string]any{"repo_name": "demo", "shared_modules": "notes", name: value}})
+		if p != nil || err == nil || !strings.Contains(err.Error(), name) {
+			t.Fatalf("%s: expected actionable refusal before rendering, got %v", name, err)
+		}
+	}
+}
