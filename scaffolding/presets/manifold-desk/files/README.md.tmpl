@@ -88,8 +88,10 @@ Edit app modules and `cmd/{{ .inputs.repo_name }}/manifold.yaml`; keep the CLI i
 `make setup` installs dependencies, generates Go/web wiring, installs the selected UI closure, tidies the app
 and finalizes graph checksums. `make generate` rewrites wiring; `make install-ui` additionally installs declared
 UI requirements. These commands can write files and download dependencies. Review and track the resulting
-Go/npm locks, UI copies and generated files before `make check`. That gate also regenerates to detect stale
-outputs, verifies registry copies, lints, typechecks actual selected web sources, builds, vets and runs race tests.
+Go/npm locks, UI copies and generated files before `make check`. The gate runs Manifold conformance checks
+including Surface version alignment, checks generated output for drift, verifies registry copies, lints,
+typechecks the selected web sources, builds, vets and runs race tests. If `pins.exact` fails, compare the
+resolved Go graph with the selected release and UI lock before changing any pins.
 It does not start the app; `make serve` and `npm run dev` do. Keep runtime verification in disposable HOME/XDG/data
 roots without inherited credentials; `make serve` only selects a data directory, it does not provide that isolation.
 

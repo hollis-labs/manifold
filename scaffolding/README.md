@@ -61,7 +61,10 @@ second version authority. Its CI action pins are consumers of `manifold pins syn
 
 The isolated CLI graph lives in `tools/go.mod`; the runtime graph contains the
 selected Surface/Substrate engines and optional collection. `make setup` populates
-the engine graph before readonly generation. `make app-deps` downloads the exact
+both engine tools from that graph before readonly generation. Pinning Substrate
+again in a separate `go get` can downgrade a newer selected Surface or collection.
+The generated `make check` runs the CLI's conformance checks, including `pins.exact`,
+and checks generated output locally. `make app-deps` downloads the exact
 app graph, including selected collection sources; `generate`, `generate-check`,
 `install-ui` and CI run this bootstrap even for a cold checkout. Downloading the
 isolated tool graph alone is insufficient. The CLI inspector remains readonly.

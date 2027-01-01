@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Resolve desk tools together so setup preserves newer compatible Surface and
+  collection selections. Run Manifold conformance during the generated desk's
+  `make check` so Go and web version drift fails the build.
+
 ## [0.1.2] - 2026-12-12
 
 - `manifold-desk` defaults to Surface 0.32.0, Substrate `70c58ddc26e8` and the
