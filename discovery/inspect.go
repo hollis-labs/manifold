@@ -44,13 +44,24 @@ type WebContract struct {
 	Status    string `json:"status"`
 }
 
+// Alternative records a competing implementation without changing source precedence.
+// Web availability is observable offline. Behavior and data compatibility need review.
+type Alternative struct {
+	Source  string   `json:"source"`
+	Import  string   `json:"import"`
+	Web     string   `json:"web,omitempty"`
+	Missing []string `json:"missing,omitempty"`
+}
+
 type Module struct {
-	ID        string `json:"id"`
-	Import    string `json:"import,omitempty"`
-	Web       string `json:"web,omitempty"`
-	Ownership string `json:"ownership"`
-	Source    string `json:"source,omitempty"`
-	Status    string `json:"status"`
+	Alternatives []Alternative `json:"alternatives,omitempty"`
+	Missing      []string      `json:"missing,omitempty"`
+	ID           string        `json:"id"`
+	Import       string        `json:"import,omitempty"`
+	Web          string        `json:"web,omitempty"`
+	Ownership    string        `json:"ownership"`
+	Source       string        `json:"source,omitempty"`
+	Status       string        `json:"status"`
 }
 
 type Report struct {
@@ -190,6 +201,27 @@ func Inspect(ctx context.Context, root, file string) (*Report, error) {
 			x.Ownership, x.Source = "app", filepath.Join(root, filepath.FromSlash(strings.TrimPrefix(mod.Import, r.AppModule+"/")))
 		} else {
 			x.Source = owner
+		}
+		for _, source := range sources {
+			other, ok, err := source.Lookup(ref.ID)
+			if err != nil {
+				r.note("alternatives:"+ref.ID, "unknown", source.Name()+": "+err.Error(), "Prepare the declared source before comparing implementations. Keep the selected module.")
+				continue
+			}
+			if !ok || other.Import == mod.Import && other.Web == mod.Web {
+				continue
+			}
+			alt := Alternative{Source: source.Name(), Import: other.Import, Web: other.Web}
+			if other.Web == "" && mod.Web != "" {
+				alt.Missing = []string{"web"}
+			}
+			if other.Web != "" && mod.Web == "" {
+				x.Missing = []string{"web"}
+			}
+			x.Alternatives = append(x.Alternatives, alt)
+		}
+		if len(x.Alternatives) > 0 {
+			r.note("alternatives:"+ref.ID, "review", "More than one source provides "+ref.ID+". Selected "+x.Import+".", "Compare views, tools, data, drafts and references before changing ownership. No selection changed.")
 		}
 		r.Modules = append(r.Modules, x)
 	}

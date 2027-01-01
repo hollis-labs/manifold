@@ -226,3 +226,35 @@ func TestOwnershipUsesSelectedModuleBoundary(t *testing.T) {
 		t.Fatalf("non-module prefix accepted: %s", got)
 	}
 }
+
+func TestInspectLocalSelectionWithWebAlternative(t *testing.T) {
+	root := t.TempDir()
+	appFixture(t, root)
+	writeFixture(t, root, "cmd/demo/manifold.yaml", `app: demo
+modules:
+  core: none
+  reason: local adapter
+  sources:
+    - module: example.com/shared
+      web_prefix: "@shared/modules/"
+  add: [extra]
+`)
+	writeFixture(t, root, "go.mod", "module example.com/demo\ngo 1.26.11\nrequire example.com/shared v1.0.0\nreplace example.com/shared => ./shared\n")
+	writeFixture(t, root, "shared/go.mod", "module example.com/shared\ngo 1.26.11\n")
+	writeFixture(t, root, "shared/modules/extra/extra.go", "package extra\n")
+	writeFixture(t, root, "shared/modules/extra/web/index.tsx", "export default {}\n")
+	r, err := Inspect(context.Background(), root, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range r.Modules {
+		if m.Import == "example.com/demo/modules/extra" && m.Web == "" && len(m.Missing) > 0 && m.Missing[0] == "web" {
+			for _, alt := range m.Alternatives {
+				if alt.Web == "@shared/modules/extra" {
+					return
+				}
+			}
+		}
+	}
+	t.Fatalf("expected local adapter with separate web option, got %+v", r.Modules)
+}
