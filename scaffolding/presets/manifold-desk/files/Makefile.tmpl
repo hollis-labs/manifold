@@ -14,13 +14,12 @@ setup: tools runtime-deps
 	$(MAKE) app-deps
 
 tools:
-	cd tools && GOWORK=off go mod tidy
+	cd tools && GOWORK=off go mod tidy && GOWORK=off go mod download all
 
-# Before generation there is no main.go yet. Populate the selected engine graph
-# explicitly; generation itself must not repair or raise the app's pins.
+# Resolve both tools from the app graph before main.go exists. A second go get
+# at a fixed Substrate version can silently downgrade Surface and the collection.
 runtime-deps: app-deps
-	GOWORK=off go get github.com/hollis-labs/surface/app@v{{ .inputs.surface_version }} github.com/hollis-labs/surface/cmd/surface@v{{ .inputs.surface_version }}
-	GOWORK=off go get github.com/hollis-labs/substrate/cmd/substrate@v0.1.1-0.20261212175403-70c58ddc26e8
+	GOWORK=off go list -mod=mod -deps github.com/hollis-labs/surface/app github.com/hollis-labs/surface/cmd/surface github.com/hollis-labs/substrate/cmd/substrate >/dev/null
 
 # Tool downloads do not populate the app's selected collection sources. Bootstrap
 # the exact committed app graph before invoking the readonly generator, including in CI.
@@ -35,6 +34,7 @@ install-ui: app-deps
 	npx surface-ui add $(UI_ITEMS)
 
 generate-check: generate
+	$(MANIFOLD) check -f $(MANIFOLD_YAML) --no-generate
 	git diff --exit-code -- $(GENERATED)
 	@test -z "$$(git ls-files --others --exclude-standard -- $(GENERATED))" || (echo 'Commit generated files after make generate'; exit 1)
 

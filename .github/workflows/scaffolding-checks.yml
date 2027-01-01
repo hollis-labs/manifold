@@ -45,7 +45,7 @@ jobs:
       - name: Published Manifold consumer acceptance (including cold app cache)
         env:
           FOLIO_MANIFOLD_ACCEPTANCE: "1"
-          FOLIO_MANIFOLD_VERSION: v0.1.0
+          FOLIO_MANIFOLD_VERSION: v0.4.2
           FOLIO_REQUIRE_TOOLS: "1"
         run: |
           export FOLIO_GO_VERSION=$(awk -F'"' '/^  version:/ { print $2; exit }' ../folio/platform-pins.yaml)

@@ -4,7 +4,7 @@ go {{ .inputs.go_version }}
 
 require (
 	github.com/hollis-labs/surface v{{ .inputs.surface_version }}
-	github.com/hollis-labs/substrate v0.1.1-0.20261212175403-70c58ddc26e8
+	github.com/hollis-labs/substrate v0.1.1-0.20261218013911-42b45b498b3b
 {{- if .inputs.shared_modules }}
 	github.com/hollis-labs/manifold-modules {{ .inputs.collection_version }}
 {{- end }}

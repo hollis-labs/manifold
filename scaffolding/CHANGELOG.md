@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+## [0.2.0] - 2027-01-01
+
+- Refresh the maintained desk to Surface v0.42.0 and optional collection v0.13.0.
+  Include the theme and terminal dependencies required by the bundled page.
+  Keep the CLI in its own graph and hydrate its checksums during setup for inspection.
+
+- Resolve desk tools together so setup preserves newer compatible Surface and
+  collection selections. Run Manifold conformance during the generated desk's
+  `make check` so Go and web version drift fails the build.
+
 ## [0.1.2] - 2026-12-12
 
 - `manifold-desk` defaults to Surface 0.32.0, Substrate `70c58ddc26e8` and the
