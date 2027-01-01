@@ -5,6 +5,7 @@
 ## [0.2.0] - 2027-01-01
 
 - Refresh the maintained desk to Surface v0.42.0 and optional collection v0.13.0.
+  Include the theme and terminal dependencies required by the bundled page.
   Keep the CLI in its own graph and hydrate its checksums during setup for inspection.
 
 - Resolve desk tools together so setup preserves newer compatible Surface and
